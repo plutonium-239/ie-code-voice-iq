@@ -102,12 +102,15 @@ if __name__ == "__main__":
 	parser.add_argument(
 		"parameters_csv",
 		type=str,
-		default="QA_params.csv",
 		help="The parameters CSV with a 'question' column.",
 	)
 
 	parser.add_argument(
-		"--model", type=str, choices=list(ChatModel.__args__), help="Choice of openai model."
+		"--model",
+		type=str,
+		default="gpt-5-mini",
+		choices=list(ChatModel.__args__),
+		help="Choice of openai model.",
 	)
 
 	args = parser.parse_args()
