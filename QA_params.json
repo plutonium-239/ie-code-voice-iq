@@ -1,0 +1,219 @@
+{
+    "$schema": {
+        "fields": [
+            {
+                "name": "index",
+                "type": "integer"
+            },
+            {
+                "name": "name",
+                "type": "string"
+            },
+            {
+                "name": "legend",
+                "type": "string"
+            },
+            {
+                "name": "question",
+                "type": "string"
+            },
+            {
+                "name": "fatal",
+                "type": "boolean"
+            },
+            {
+                "name": "audio_required",
+                "type": "boolean"
+            }
+        ],
+        "primaryKey": [
+            "index"
+        ],
+        "pandas_version": "1.4.0"
+    },
+    "data": [
+        {
+            "index": 1,
+            "name": "Opening (Script adherence)/Opening of call within 3 seconds/Branding",
+            "legend": "Opening has to be done within 3 Seconds with Branding",
+            "question": "Check if the agent correctly opened the call with MG branding, and it was done within the first 3 seconds of the agent's dialog (when the agent first starts speaking). The template to follow is 'Good Morning, my name is ABC calling from MG Motor India. Am I speaking to ABC (Customer's name)?'.",
+            "fatal": true,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 2,
+            "name": "Closing (Script adherence)/Branding",
+            "legend": "Closing script with Brand name",
+            "question": "Check if the agent correctly closed the call with MG branding. The template to follow is 'Thank you for giving your precious time, you were speaking to ABC, have a great day ahead!'",
+            "fatal": true,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 3,
+            "name": "Active listening / Interruptions / Overlapping",
+            "legend": "Not attentive on the call, Interruption during conversation with customer,overlapping the customer during the call, script adherence ( reading the questionnaire as per the shared script)",
+            "question": "Check for instances of the agent being inattentive, interrupting the customer, or overlapping the customer. Did they follow the questionnaire script?",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 4,
+            "name": "Grammar / Sentence Constructions / Spelling Error",
+            "legend": "Grammatical errors, Sentence construction in writing or speaking or any spelling errors observed",
+            "question": "Check the transcript for any grammatical errors, incorrect sentence constructions, or spelling errors in the agent's dialogue. The agent should maintain clear, professional, and linguistically accurate communication throughout the interaction. If there ARE any such errors, answer 'evaluation_passed' as 'no'.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 5,
+            "name": "Pronunciation/Inunciation error/ MTI",
+            "legend": "did not pronounce correctly / did not use punctuation or MTI issue",
+            "question": "Check for significant pronunciation errors or Mother Tongue Influence (MTI) issues that impacted clarity.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 6,
+            "name": "Fillers/Foghorns",
+            "legend": "agent should avoid fillers, fumbling and Foghorns ",
+            "question": "Identify if the agent used excessive fillers, fumbling, or foghorns.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 7,
+            "name": "Empathy/ Apology/Sympathy/Politeness",
+            "legend": "Empathy and Sympathy/Politeness on the calls as in when required/ Apology statement miss/ Customer connect/Engagement etc.",
+            "question": "Check if the agent demonstrated appropriate empathy, sympathy, and politeness during the call, particularly when the customer expressed concerns or dissatisfaction. Evaluate if a sincere apology was offered where necessary and if the agent maintained professional engagement.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 8,
+            "name": "Rate of speech / Confidence/energy/enthusiasim/Fumbling",
+            "legend": "High rate of speech, Lack of confidence,no enthusiasm  ",
+            "question": "Evaluate if the agent had a high rate of speech, lacked confidence, or showed no enthusiasm.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            // : where to get this from
+            // - also filter based on status field in CRM/C4C
+            "index": 9,
+            "name": "Callback, if disconnected ",
+            "legend": "Call dropped in between the survey - need to call back",
+            "question": "If the call dropped mid-survey, did the agent mention or initiate a callback?",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 10,
+            "name": "Background noise",
+            "legend": "Background noise from agent end not including fan, ac noise ",
+            "question": "Identify if there is evidence of background noise from the agent's end (e.g., other agents talking, phone notifications) excluding standard equipment noise like fans/AC.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 11,
+            "name": "Personalization",
+            "legend": "Professionalism/ Salutation/ need to personalize the customer thrice over the call",
+            "question": "Check if the agent personalized the conversation by addressing the customer by their name at least three times during the call. Additionally, verify that professional salutations were used to maintain a respectful and personalized interaction.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 12,
+            "name": "Paraphrasing and Probing",
+            "legend": "Paraphrasing the rating / complete VOC /feedback when is needed, Probing when customer is sharing any feedback(negative or positive) for improvement",
+            "question": "Did the agent paraphrase the rating/feedback when needed? Did they probe for improvement when the customer shared feedback (positive or negative)?",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 13,
+            "name": "Assurance/Objections handling",
+            "legend": "Giving Assurance when customer is sharing any complain or negative feedback that we  have noted the same and will take action on that, what will you do with my feedback etc..",
+            "question": "Check if the agent provided appropriate assurance and handled objections effectively when the customer shared complaints or negative feedback. The agent must reassure the customer that their feedback has been recorded and explicitly state that action will be taken.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 14,
+            "name": "Complete and Correct Survey captured",
+            "legend": "Complete and correct VOC updated / In case survey not completed by agent due to complaint - Valid reasoning for not completing survey, *Validations - dealership name/customer name or user name to be confirmed",
+            "question": "Check if the VOC was captured correctly. Verify that dealership name and customer name were confirmed.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 15,
+            "name": "Survey ratings explanation / Correct rating captured",
+            "legend": "Correct Rating updated as per Legend",
+            "question": "Did the agent explain the rating system correctly and capture the rating accurately as per the customer's response?",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 16,
+            "name": "Tagging (Ticket)-(Complaints/Potential Escalation)",
+            "legend": "*Ticket creation when required (Complaints/Potential)",
+            "question": "Was a ticket or escalation created for complaints or potential escalations mentioned in the call?",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 17,
+            "name": "Correct Attribute",
+            "legend": "Correct Attribute updated as per Legend",
+            "question": "Was the correct attribute updated as per the legend and the customer's specific feedback?",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 18,
+            "name": "Correct disposition selection (C4C & Dialer )",
+            "legend": "Correct dispostion on Dialer/C4C as per Calls scenarios",
+            "question": "Based on the conversation flow, determine if the correct disposition was likely selected (e.g., Completed, Callback, Refused).",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            // ! just check if customer was asked to call on a number or asking for customer's personal number (?)
+            "index": 19,
+            "name": "Rude , Behavioral & Abusive Language, taken/shared caller's personal details with self or others/ Calling Customer from personal number/Sarcastic",
+            "legend": "",
+            "question": "Check for any rude, behavioral, or abusive language. Monitor for sarcasm or if the agent shared/asked for caller's personal details inappropriately.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 20,
+            "name": "Call Disconnection",
+            "legend": "",
+            "question": "Determine if there was an intentional or premature call disconnection by the agent.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        }
+    ]
+}

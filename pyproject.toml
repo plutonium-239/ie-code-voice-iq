@@ -9,3 +9,8 @@ dependencies = [
     "pandas>=2.3.3",
     "python-dotenv>=1.2.1",
 ]
+
+[dependency-groups]
+dev = [
+    "ipdb>=0.13.13",
+]
