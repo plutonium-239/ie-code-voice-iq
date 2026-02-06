@@ -24,6 +24,10 @@
             {
                 "name": "audio_required",
                 "type": "boolean"
+            },
+            {
+                "name": "crm_required",
+                "type": "boolean"
             }
         ],
         "primaryKey": [
@@ -38,23 +42,23 @@
             "legend": "Opening has to be done within 3 Seconds with Branding",
             "question": "Check if the agent correctly opened the call with MG branding, and it was done within the first 3 seconds of the agent's dialog (when the agent first starts speaking). The template to follow is 'Good Morning, my name is ABC calling from MG Motor India. Am I speaking to ABC (Customer's name)?'.",
             "fatal": true,
-            "audio_required": false,
+            "audio_required": true,
             "crm_required": false
         },
         {
             "index": 2,
             "name": "Closing (Script adherence)/Branding",
             "legend": "Closing script with Brand name",
-            "question": "Check if the agent correctly closed the call with MG branding. The template to follow is 'Thank you for giving your precious time, you were speaking to ABC, have a great day ahead!'",
+            "question": "Check if the agent correctly closed the call with MG branding. The template to follow is 'Thank you for giving your precious time, [you were speaking to ABC], have a great day ahead!'. If the agent thanks the customer but does not mention the brand name, it is a fail. Don't fail just because the agent does not mention their name.",
             "fatal": true,
-            "audio_required": false,
+            "audio_required": true,
             "crm_required": false
         },
         {
             "index": 3,
             "name": "Active listening / Interruptions / Overlapping",
             "legend": "Not attentive on the call, Interruption during conversation with customer,overlapping the customer during the call, script adherence ( reading the questionnaire as per the shared script)",
-            "question": "Check for instances of the agent being inattentive, interrupting the customer, or overlapping the customer. Did they follow the questionnaire script?",
+            "question": "Monitor for conversational hygiene. 1) Did the agent interrupt or overlap the customer? 2) Did the agent repeat questions the customer already answered? 3) Script Adherence: Did the agent follow the CSI/SSI questionnaire flow? For CSI, verify they confirmed the 'RO Date' and 'Service Type' as per the script. For SSI, verify they confirmed the 'Delivery Date'.",
             "fatal": false,
             "audio_required": false,
             "crm_required": false
@@ -63,7 +67,7 @@
             "index": 4,
             "name": "Grammar / Sentence Constructions / Spelling Error",
             "legend": "Grammatical errors, Sentence construction in writing or speaking or any spelling errors observed",
-            "question": "Check the transcript for any grammatical errors, incorrect sentence constructions, or spelling errors in the agent's dialogue. The agent should maintain clear, professional, and linguistically accurate communication throughout the interaction. If there ARE any such errors, answer 'evaluation_passed' as 'no'.",
+            "question": "Check the transcript for grammatical errors or sentence constructions that significantly hinder understanding or sound unprofessional. Do not fail the agent for minor disfluencies (e.g., 'um', 'uh'), slight awkwardness, or cultural speech patterns (like frequent use of 'sir') as long as the meaning is clear. Fail only if the errors make the agent sound incompetent or if the brand name/key survey questions are stated incorrectly.",
             "fatal": false,
             "audio_required": false,
             "crm_required": false
@@ -72,7 +76,7 @@
             "index": 5,
             "name": "Pronunciation/Inunciation error/ MTI",
             "legend": "did not pronounce correctly / did not use punctuation or MTI issue",
-            "question": "Check for significant pronunciation errors or Mother Tongue Influence (MTI) issues that impacted clarity.",
+            "question": "Check for persistent pronunciation errors or Mother Tongue Influence (MTI) that consistently impact clarity. Do not fail the agent for isolated mispronunciations of a single word unless it results in the customer being unable to follow the survey. Only fail if the agent’s speech requires the customer to ask for clarification multiple times throughout the call. For minor such issues give a 'can_improve'.",
             "fatal": false,
             "audio_required": true,
             "crm_required": false
@@ -81,7 +85,7 @@
             "index": 6,
             "name": "Fillers/Foghorns",
             "legend": "agent should avoid fillers, fumbling and Foghorns ",
-            "question": "Identify if the agent used excessive fillers, fumbling, or foghorns.",
+            "question": "Identify if the agent used excessive fillers (e.g., 'um', 'ah', 'like') or fumbling that makes the interaction feel disorganized or difficult to follow. Natural pauses or repeating a phrase once for emphasis/clarity should be considered a 'pass'. Only fail if the fillers become a distraction from the survey content.",
             "fatal": false,
             "audio_required": true,
             "crm_required": false
@@ -99,18 +103,16 @@
             "index": 8,
             "name": "Rate of speech / Confidence/energy/enthusiasim/Fumbling",
             "legend": "High rate of speech, Lack of confidence,no enthusiasm  ",
-            "question": "Evaluate if the agent had a high rate of speech, lacked confidence, or showed no enthusiasm.",
+            "question": "Evaluate the agent's rate of speech and confidence. Only fail if the agent speaks so quickly that the customer cannot process the information, or if the agent sounds distinctly bored or dismissive. A brisk, professional pace that the customer clearly understands should be marked as a 'pass'. \nIf the customer assk for clarification once, mark as 'can_improve'. If it happens more frequently, give a fail rating. \nDo not consider negative if the agent is slowly repeating something unclear to the customer or some important information like an ID.",
             "fatal": false,
             "audio_required": true,
             "crm_required": false
         },
         {
-            // : where to get this from
-            // - also filter based on status field in CRM/C4C
             "index": 9,
             "name": "Callback, if disconnected ",
             "legend": "Call dropped in between the survey - need to call back",
-            "question": "If the call dropped mid-survey, did the agent mention or initiate a callback?",
+            "question": "If the call dropped mid-survey, did the agent mention or initiate a callback? \nOnly fail when the comments in the CRM data show a disconnection but no callback. If there is no disconnection or if there is a callback after disconnection, it shuold be a pass.",
             "fatal": true,
             "audio_required": true,
             "crm_required": true
@@ -119,7 +121,7 @@
             "index": 10,
             "name": "Background noise",
             "legend": "Background noise from agent end not including fan, ac noise ",
-            "question": "Identify if there is evidence of background noise from the agent's end (e.g., other agents talking, phone notifications) excluding standard equipment noise like fans/AC.",
+            "question": "Identify if there is evidence of background noise from the agent's end (e.g., other agents talking, phone notifications) excluding standard equipment noise like fans/AC. Do not assume background noise or fumbling exists unless there is a clear disruption or the customer expresses difficulty in understanding because 'it's too noisy'.",
             "fatal": false,
             "audio_required": true,
             "crm_required": false
@@ -137,7 +139,7 @@
             "index": 12,
             "name": "Paraphrasing and Probing",
             "legend": "Paraphrasing the rating / complete VOC /feedback when is needed, Probing when customer is sharing any feedback(negative or positive) for improvement",
-            "question": "Did the agent paraphrase the rating/feedback when needed? Did they probe for improvement when the customer shared feedback (positive or negative)?",
+            "question": "Check if the agent probes for feedback on every rating. \nMandatory Probing: If a customer gives a rating of 8 or below on Q1/Q2, the agent MUST ask: 'What specific improvement areas would make you recommend strongly?'. If the customer gives a 9 or 10, the agent should ask what they liked about the product/service. \nThe agent should paraphrase the customer's response before concluding the question to ensure accurate 'Voice of Customer' (VOC) capture.",
             "fatal": true,
             "audio_required": true,
             "crm_required": false
@@ -146,7 +148,7 @@
             "index": 13,
             "name": "Assurance/Objections handling",
             "legend": "Giving Assurance when customer is sharing any complain or negative feedback that we  have noted the same and will take action on that, what will you do with my feedback etc..",
-            "question": "Check if the agent provided appropriate assurance and handled objections effectively when the customer shared complaints or negative feedback. The agent must reassure the customer that their feedback has been recorded and explicitly state that action will be taken.",
+            "question": "Check if the agent provided appropriate assurance and handled objections effectively when the customer shared complaints or negative feedback. While the agent must reassure the customer that feedback is noted, accept natural phrasing like 'we will certainly work on this' or 'I will share this with the team.' Do not fail for a lack of specific robotic confirmation if the agent was empathetic and acknowledged the specific concern.",
             "fatal": false,
             "audio_required": false,
             "crm_required": false
@@ -155,7 +157,7 @@
             "index": 14,
             "name": "Complete and Correct Survey captured",
             "legend": "Complete and correct VOC updated / In case survey not completed by agent due to complaint - Valid reasoning for not completing survey, *Validations - dealership name/customer name or user name to be confirmed",
-            "question": "Check if the VOC was captured correctly. Verify that dealership name and customer name were confirmed.",
+            "question": "Check if the VOC was captured correctly. Verify that dealership name and customer name were confirmed. \nCompare the 'Voice of Customer' (VOC) mentioned in the call to the 'Comments' columns in CRM (Q1a, Q1b, Q2a, Q3, etc.). The summary in CRM must be thorough and match the audio. Ensure the agent confirmed the dealership name (e.g., 'MG Ludhiana' or 'MG CHD') as per the script.",
             "fatal": true,
             "audio_required": true,
             "crm_required": true
@@ -164,7 +166,7 @@
             "index": 15,
             "name": "Survey ratings explanation / Correct rating captured",
             "legend": "Correct Rating updated as per Legend",
-            "question": "Did the agent explain the rating system correctly and capture the rating accurately as per the customer's response?",
+            "question": "Did the agent explain the rating system correctly and capture the rating accurately as per the customer's response? \n1) Scale Explanation: For Q1 and Q2, did the agent explain that 1 is 'Extremely Unlikely' and 10 is 'Extremely Likely'? \n2) Data Integrity: Does the verbal rating in the audio match the CRM columns Q1, Q2 (scale 1-10) and Q3, Q4 (scale Poor to Excellent)? If any value differs (e.g., Customer said 'Good' but CRM says 'Excellent'), it is a fail. \nCompliance: Fail if the agent suggested a rating or suggested the customer was 'too harsh' or influenced the customer's choice.",
             "fatal": true,
             "audio_required": true,
             "crm_required": true
@@ -173,7 +175,7 @@
             "index": 16,
             "name": "Tagging (Ticket)-(Complaints/Potential Escalation)",
             "legend": "*Ticket creation when required (Complaints/Potential)",
-            "question": "Was a ticket or escalation created for complaints or potential escalations mentioned in the call?",
+            "question": "Was a ticket or escalation created for complaints or potential escalations mentioned in the call? \n1) DO NOT require a ticket for generic policy complaints (e.g., standard pricing, location distance, or brand-wide rules). These should only be in VOC notes. \n2) MANDATORY TICKET: Require a ticket only for individual-specific service failures, such as: lack of communication/no callbacks, rude behavior, damaged vehicle, or unresolved technical issues after 2+ visits. If such a specific failure occurred and no ticket is found in the CRM, it is a fail.",
             "fatal": true,
             "audio_required": true,
             "crm_required": true
@@ -182,7 +184,7 @@
             "index": 17,
             "name": "Correct Attribute",
             "legend": "Correct Attribute updated as per Legend",
-            "question": "Was the correct attribute updated as per the legend and the customer's specific feedback?",
+            "question": "Perform a strict one-to-one validation between the audio and CRM columns Q1a-Q4a. Only give a pass/fail here. Contradictions between the customer's audio feedback and the selected CRM attributes must result in a fail. \n1) Identify every attribute marked with '1' or '1.0'. \n2) For EACH flagged attribute, find specific supporting evidence in the audio/transcript. \n3) FAIL if an attribute is flagged (e.g., 'Product Issue') but was never mentioned by the customer. \n4) FAIL if a specific complaint exists in the audio but the corresponding attribute (or 'No Suitable Option') was not flagged. \n5) CROSS-VERIFY: If 'No Suitable Option' is used, ensure it belongs to the correct category (e.g., Workshop Facility vs Product) based on the audio feedback.",
             "fatal": false,
             "audio_required": true,
             "crm_required": true
@@ -191,17 +193,16 @@
             "index": 18,
             "name": "Correct disposition selection (C4C & Dialer )",
             "legend": "Correct dispostion on Dialer/C4C as per Calls scenarios",
-            "question": "Based on the conversation flow, determine if the correct disposition was likely selected (e.g., Completed, Callback, Refused).",
+            "question": "Based on the conversation flow, determine if the correct disposition was likely selected (e.g., Completed, Callback, Refused). \nEvaluate the 'Status' and 'Sub-Status' in CRM. If the call was a full interview, it should be 'Closed with Feedback' and 'Full Interview'. If the customer hung up, check if it was marked as 'Dropped' or 'Callback'. Cross-verify if the agent selected 'Refused' only if the customer explicitly denied the survey.",
             "fatal": true,
             "audio_required": true,
             "crm_required": true
         },
         {
-            // ! just check if customer was asked to call on a number or asking for customer's personal number (?)
             "index": 19,
             "name": "Rude , Behavioral & Abusive Language, taken/shared caller's personal details with self or others/ Calling Customer from personal number/Sarcastic",
             "legend": "",
-            "question": "Check for any rude, behavioral, or abusive language. Monitor for sarcasm or if the agent shared/asked for caller's personal details inappropriately.",
+            "question": "Check for any rude, behavioral, or abusive language. Monitor for sarcasm or if the agent shared/asked for caller's personal details inappropriately. Check if the customer was asked to call on a personal number or if the customer was asked for their personal number when it is not part of the survey. Only fail when you are extremely certain that the agent is behaving negatively.",
             "fatal": true,
             "audio_required": true,
             "crm_required": false
