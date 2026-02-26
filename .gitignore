@@ -1,3 +1,8 @@
+MG QA Data/
+data/
+outputs/
+*.html
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

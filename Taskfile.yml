@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  call_ids: 
+    - "01a4a6d6141a79310e010955066a4096"
+    - "5e4193751e65b30d6e06ebfb60020201"
+    - "4bb3be0906308f112b2a76122a72e4ab"
+    - "43c465d816a0bc5c6e599f3d726bdf0c"
+    - "2a0e26d747494508086119cf27838f6e"
+    - "01fc38c32514d03c70d5f6012af2f6b2"
+    - "01c82741272e00ab352b24670d345189"
+    - "3c2a65dd72cf505b6b178c3c7fb36d2f"
+    - "1d6839911b4a80b65587d57a2765ed9d"
+    - "69ddc04721412a48365682f87a57a48d"
+    - "1659f3f5472df1de547546a2300e4542"
+    - "30c89e014f2c1e0a4fcdba54493de4dd"
+
+tasks:
+  default:
+    cmds:
+      - for: {var: call_ids}
+        task: single
+        vars:
+          call_id: '{{.ITEM}}'
+      - uv run make_dashboard.py
+          
+
+
+  single:
+    requires:
+      vars: 
+        - call_id
+    vars:
+      transcript: '${HOME}/.stu/download/Transcript-{{.call_id}}@10.148.213.7:5060.json'
+      audio: '${HOME}/.stu/download/{{.call_id}}@10.148.213.7:5060.wav'
+    cmds:
+      - echo "Processing {{.transcript}} with {{.audio}}"
+      - uv run extract_qa.py "{{.transcript}}" QA_params.json --audio_wav "{{.audio}}" --audio_model gemini-3-flash-preview --out_dir raw_reports/ > /dev/null
+      - uv run process.py "{{.audio}}" "{{.transcript}}" -o outputs/{{.call_id}}
+      - uv run visualize.py outputs/{{.call_id}} -t template.html
+      - uv run stitch.py "raw_reports/QA Report {{.call_id}}@10.148.213.7:5060.html" outputs/{{.call_id}}/analysis.html -o "reports/QA Report {{.call_id}}@10.148.213.7:5060.html"

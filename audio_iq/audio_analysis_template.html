@@ -1,0 +1,228 @@
+<style>
+    /* Scoped styles for Audio Analysis Module */
+    .aa-container {
+        font-family: 'Inter', system-ui, sans-serif;
+        color: var(--text-primary, #334155);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    /* Module Titles */
+    .aa-section-title {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text-primary, #334155);
+        margin-bottom: 15px;
+        margin-top: 30px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+        padding-bottom: 6px;
+    }
+    .aa-section-title:first-child { margin-top: 0; }
+
+    /* Meta Cards */
+    .aa-meta-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 30px;
+    }
+    .aa-meta-card {
+        background-color: var(--bg-surface, #ffffff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 6px;
+        padding: 10px 14px;
+        min-width: 120px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    }
+    .aa-meta-label {
+        font-size: 0.65rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-secondary, #64748b);
+        margin-bottom: 4px;
+    }
+    .aa-meta-value {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #0f172a;
+        font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Speaker Grid */
+    .aa-summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+    .aa-summary-col {
+        background-color: var(--bg-surface, #ffffff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    }
+    .aa-col-header {
+        font-weight: 700;
+        font-size: 0.95rem;
+        margin-bottom: 15px;
+        color: #0f172a;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .aa-speaker-badge {
+        font-size: 0.7rem;
+        padding: 2px 8px;
+        border-radius: 12px;
+        background: #f1f5f9;
+        color: #475569;
+        font-weight: 600;
+    }
+
+    /* Data Rows */
+    .aa-data-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--bg-body, #f8fafc);
+        font-size: 0.9rem;
+    }
+    .aa-data-row:last-child { border-bottom: none; }
+    .aa-data-label { color: var(--text-secondary, #64748b); }
+    .aa-data-val { font-weight: 600; color: var(--text-primary, #334155); }
+    .aa-sub-val { color: var(--text-secondary, #64748b); font-size: 0.8em; font-weight: 400; }
+    
+    /* Text Utilities */
+    .text-warn { color: var(--accent-warning, #f59e0b); }
+    .text-danger { color: var(--accent-danger, #ef4444); }
+    .text-success { color: var(--accent-success, #10b981); }
+
+    /* Dynamics & Table */
+    .aa-dynamics-card {
+        background-color: var(--bg-surface, #ffffff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    }
+    .aa-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        margin-top: 15px;
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 6px;
+    }
+    table.aa-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 600px;
+    }
+    .aa-table th {
+        background-color: #f8fafc;
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        padding: 10px 16px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+    }
+    .aa-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+        font-size: 0.9rem;
+        color: var(--text-primary, #334155);
+    }
+    .aa-table tr:last-child td { border-bottom: none; }
+    
+    /* Flags */
+    .aa-flag {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        background: #f1f5f9;
+        color: #475569;
+        margin-right: 4px;
+        margin-bottom: 2px;
+    }
+    .aa-flag.high {
+        background: #fee2e2;
+        color: #b91c1c;
+        border: 1px solid rgba(185, 28, 28, 0.2);
+    }
+    .aa-time-mono {
+        font-family: 'JetBrains Mono', monospace;
+        color: var(--accent-primary, #3b82f6);
+        font-size: 0.85rem;
+    }
+</style>
+
+<div class="aa-container">
+    <div class="aa-section-title">Conversation Overview</div>
+    <div class="aa-meta-container">
+        <div class="aa-meta-card">
+            <div class="aa-meta-label">Duration</div>
+            <div class="aa-meta-value">{conv_duration:.1f}s</div>
+        </div>
+        <div class="aa-meta-card">
+            <div class="aa-meta-label">Turns</div>
+            <div class="aa-meta-value">{conv_turns}</div>
+        </div>
+        <div class="aa-meta-card">
+            <div class="aa-meta-label">Speakers</div>
+            <div class="aa-meta-value">{speaker_count}</div>
+        </div>
+        <div class="aa-meta-card">
+            <div class="aa-meta-label">Anomalies</div>
+            <div class="aa-meta-value" style="color: var(--accent-danger, #ef4444)">{anomaly_count} Found</div>
+        </div>
+    </div>
+
+    <div class="aa-section-title">Speaker Analysis</div>
+    <div class="aa-summary-grid">
+        {speakers_html}
+    </div>
+
+    <div class="aa-section-title">Dynamics & Anomalies</div>
+    <div class="aa-dynamics-card">
+        <div class="aa-meta-container" style="margin-bottom: 15px;">
+            <div class="aa-meta-card">
+                <div class="aa-meta-label">Turn Latency</div>
+                <div class="aa-meta-value">{mean_turn_latency:.2f}s</div>
+            </div>
+            <div class="aa-meta-card">
+                <div class="aa-meta-label">Interruptions</div>
+                <div class="aa-meta-value">{interruption_rate:.1f}%</div>
+            </div>
+            <div class="aa-meta-card">
+                <div class="aa-meta-label">Accommodation</div>
+                <div class="aa-meta-value">{accommodation_label} <span style="font-weight:400; color:#64748b">(r={accommodation_r:.2f})</span></div>
+            </div>
+        </div>
+
+        <div class="aa-table-wrapper">
+            <table class="aa-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Speaker</th>
+                        <th>Flags</th>
+                        <th>Interpretation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows_html}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

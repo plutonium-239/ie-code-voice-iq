@@ -1,0 +1,220 @@
+{
+    "$schema": {
+        "fields": [
+            {
+                "name": "index",
+                "type": "integer"
+            },
+            {
+                "name": "name",
+                "type": "string"
+            },
+            {
+                "name": "legend",
+                "type": "string"
+            },
+            {
+                "name": "question",
+                "type": "string"
+            },
+            {
+                "name": "fatal",
+                "type": "boolean"
+            },
+            {
+                "name": "audio_required",
+                "type": "boolean"
+            },
+            {
+                "name": "crm_required",
+                "type": "boolean"
+            }
+        ],
+        "primaryKey": [
+            "index"
+        ],
+        "pandas_version": "1.4.0"
+    },
+    "data": [
+        {
+            "index": 1,
+            "name": "Opening (Script adherence)/Opening of call within 3 seconds/Branding",
+            "legend": "Opening has to be done within 3 Seconds with Branding",
+            "question": "Check if the agent correctly opened the call with MG branding, and it was done within the first 3 seconds of the agent's dialog (when the agent first starts speaking). The template to follow is 'Good Morning, my name is ABC calling from MG Motor India. Am I speaking to ABC (Customer's name)?'.\n\nVALIDATION RULES:\n1. PASS: Agent mentions 'MG Motor India' or 'MG' clearly within the first 3 seconds of speaking.\n2. FAIL: Agent fails to mention the brand name.\n3. FAIL: Agent mentions the brand name but after a significant delay (more than 5 seconds after starting to speak).",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 2,
+            "name": "Closing (Script adherence)/Branding",
+            "legend": "Closing script with Brand name",
+            "question": "Check if the agent correctly closed the call with MG branding. The template to follow is 'Thank you for giving your precious time, [you were speaking to ABC], have a great day ahead!'.\n\nVALIDATION RULES:\n1. PASS: Agent closes the call thanking the customer AND mentions 'MG' or 'MG Motor'.\n2. PASS: Agent forgets to mention their own name but mentions the brand.\n3. FAIL: Agent thanks the customer but omits the brand name completely.\n4. FAIL: Call ends abruptly without a closing script.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 3,
+            "name": "Active listening / Interruptions / Overlapping",
+            "legend": "Not attentive on the call, Interruption during conversation with customer,overlapping the customer during the call, script adherence ( reading the questionnaire as per the shared script)",
+            "question": "Monitor for conversational hygiene. 1) Did the agent interrupt or overlap the customer? 2) Did the agent repeat questions the customer already answered? 3) Script Adherence: Did the agent follow the CSI/SSI questionnaire flow? For CSI, verify they confirmed the 'RO Date' and 'Service Type' as per the script. For SSI, verify they confirmed the 'Delivery Date'.\n\nVALIDATION RULES:\n1. FAIL: Agent interrupts the customer mid-sentence, preventing them from completing their thought.\n2. FAIL: Agent asks a question the customer has already answered earlier in the call.\n3. FAIL (Script Adherence): Agent skips confirming the 'RO Date', 'Service Type' (for CSI), or 'Delivery Date' (for SSI).\n4. PASS: Agent overlaps slightly only to agree (e.g., 'Yes', 'Okay') without disrupting the customer's flow.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 4,
+            "name": "Grammar / Sentence Constructions / Spelling Error",
+            "legend": "Grammatical errors, Sentence construction in writing or speaking or any spelling errors observed",
+            "question": "Check the transcript for grammatical errors or sentence constructions that significantly hinder understanding or sound unprofessional.\n\nVALIDATION RULES:\n1. FAIL: Errors change the meaning of the sentence or confuse the customer, leading to the customer requesting the agent to repeat the question.\n2. FAIL: Key brand terms or survey questions are stated incorrectly due to grammar. Only fail when the customer verifiably does not understand the questions asked.\n3. CAN IMPROVE: If there are a lot of errors (> 10) but the customer understands the questions.\n4. PASS: Minor disfluencies (e.g., 'um', 'uh'), cultural speech patterns (e.g., frequent use of 'sir'), or slight awkwardness that does NOT affect clarity.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 5,
+            "name": "Pronunciation/Inunciation error/ MTI",
+            "legend": "did not pronounce correctly / did not use punctuation or MTI issue",
+            "question": "Check for persistent pronunciation errors or Mother Tongue Influence (MTI) that consistently impact clarity. Do not fail the agent for isolated mispronunciations of a single word unless it results in the customer being unable to follow the survey. Only fail if the agent’s speech requires the customer to ask for clarification multiple times throughout the call. For minor such issues give a 'can_improve'.\n\nVALIDATION RULES:\n1. FAIL: The customer asks for clarification multiple times because they cannot understand the agent's pronunciation.\n2. CAN IMPROVE: Minor mispronunciations that do not stop the flow of conversation.\n3. PASS: Isolated mispronunciations of a single non-critical word.\n4. PASS: Strong accent is present but speech is fully intelligible.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 6,
+            "name": "Fillers/Foghorns",
+            "legend": "agent should avoid fillers, fumbling and Foghorns ",
+            "question": "Identify if the agent used excessive fillers (e.g., 'um', 'ah', 'like') or fumbling that makes the interaction feel disorganized or difficult to follow.\n\nVALIDATION RULES:\n1. FAIL: Fillers are so frequent that they become a distraction or make the agent sound unprepared/unprofessional.\n2. PASS: Natural pauses or repeating a phrase once for emphasis.\n3. PASS: Occasional fillers that do not disrupt the survey flow.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 7,
+            "name": "Empathy/ Apology/Sympathy/Politeness",
+            "legend": "Empathy and Sympathy/Politeness on the calls as in when required/ Apology statement miss/ Customer connect/Engagement etc.",
+            "question": "Check if the agent demonstrated appropriate empathy, sympathy, and politeness during the call, particularly when the customer expressed concerns or dissatisfaction.\n\nVALIDATION RULES:\n1. FAIL: Customer expresses dissatisfaction or a problem, and the agent ignores it or moves immediately to the next script question without acknowledging it.\n2. FAIL: Agent dismisses the customer's negative experience as not being a problem or being their own fault.\n3. PASS: Agent offers an apology ('I am sorry to hear that') when the customer mentions a negative experience.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 8,
+            "name": "Rate of speech / Confidence/energy/enthusiasim/Fumbling",
+            "legend": "High rate of speech, Lack of confidence,no enthusiasm  ",
+            "question": "Evaluate the agent's rate of speech and confidence. A brisk, professional pace that the customer clearly understands should be marked as a 'pass'. \nIf the customer assk for clarification once, mark as 'can_improve'.\n\nVALIDATION RULES:\n1. FAIL: Agent speaks so fast that the customer cannot process information.\n2. FAIL: Agent sounds distinctly bored, robotic, or dismissive (speaking monotonously is not enough evidence for this).\n3. FAIL: Customer asks the agent to slow down or repeat themselves more than once due to speed (do not consider any influences besides speed).\n4. CAN IMPROVE: Customer asks for clarification once.\n5. PASS: Brisk, professional pace; slowing down to repeat IDs or numbers or other important information is acceptable.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 9,
+            "name": "Callback, if disconnected ",
+            "legend": "Call dropped in between the survey - need to call back",
+            "question": "If the call dropped mid-survey, did the agent mention or initiate a callback?\n\nVALIDATION RULES:\n1. PASS: No disconnection occurred.\n2. PASS: Call disconnected, and CRM comments show a callback was made or attempted.\n3. FAIL: CRM comments indicate 'Call Disconnected' or incomplete survey, but there is no evidence/note of a callback attempt.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 10,
+            "name": "Background noise",
+            "legend": "Background noise from agent end not including fan, ac noise ",
+            "question": "Identify if there is evidence of background noise from the agent's end (e.g., other agents talking, phone notifications) excluding standard equipment noise like fans/AC. Do not assume background noise or fumbling exists unless there is a clear disruption or the customer expresses difficulty in understanding because 'it's too noisy'.\n\nVALIDATION RULES:\n1. FAIL: Distinct voices of other agents, phone notifications, or loud ambient noise are audible from the agent's side.\n2. FAIL: Customer mentions 'It is too noisy' or expresses difficulty hearing.\n3. PASS: Standard fan/AC hum or silence.\n4. PASS: Noise originates clearly from the customer's side (traffic, family, etc.).",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 11,
+            "name": "Personalization",
+            "legend": "Professionalism/ Salutation/ need to personalize the customer thrice over the call",
+            "question": "Check if the agent personalized the conversation by addressing the customer by their name at least three times during the call.\n\nVALIDATION RULES:\n1. PASS: Agent addresses the customer by name at least THREE (3) times during the call.\n2. PASS: Agent uses professional salutations (Mr./Ms./Sir/Ma'am) appropriately.\n3. FAIL: Agent uses the customer's name fewer than 3 times.\n4. FAIL: Agent uses the wrong name.",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 12,
+            "name": "Paraphrasing and Probing",
+            "legend": "Paraphrasing the rating / complete VOC /feedback when is needed, Probing when customer is sharing any feedback(negative or positive) for improvement",
+            "question": "Check if the agent probes for feedback on every rating. \nThe agent should paraphrase the customer's response before concluding the question to ensure accurate 'Voice of Customer' (VOC) capture.\n\nVALIDATION RULES:\n1. FAIL (Mandatory Probing): Customer rates 8 or below on Q1/Q2, and Agent DOES NOT ask 'What specific improvement areas would make you recommend strongly?'.\n2. FAIL: Customer rates 9 or 10, and Agent does not ask what they liked.\n3. FAIL: Agent fails to paraphrase/summarize the customer's long feedback before moving on.\n4. PASS: Agent asks for reason/improvements after the rating and confirms understanding.\n5. PASS: In case of short answers, the agent simply repeating the answer is also acceptable as paraphrasing.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 13,
+            "name": "Assurance/Objections handling",
+            "legend": "Giving Assurance when customer is sharing any complain or negative feedback that we  have noted the same and will take action on that, what will you do with my feedback etc..",
+            "question": "Check if the agent provided appropriate assurance and handled objections effectively when the customer shared complaints or negative feedback.\n\nVALIDATION RULES:\n1. PASS: Agent uses phrases like 'We will certainly work on this', 'I have noted this for the team', or 'I will share this feedback' in response to a complaint.\n2. PASS: Agent handles an objection (e.g., 'Why are you calling?') calmly and professionally.\n3. FAIL: Customer shares a complaint, and Agent offers no verbal assurance that it is noted or will be acted upon (do not fail for a lack of specific robotic confirmation if the agent was empathetic and acknowledged the specific concern).",
+            "fatal": false,
+            "audio_required": false,
+            "crm_required": false
+        },
+        {
+            "index": 14,
+            "name": "Complete and Correct Survey captured",
+            "legend": "Complete and correct VOC updated / In case survey not completed by agent due to complaint - Valid reasoning for not completing survey, *Validations - dealership name/customer name or user name to be confirmed",
+            "question": "Check if the VOC was captured correctly.\nCompare the 'Voice of Customer' (VOC) mentioned in the call to the 'Comments' columns in CRM (Q1a, Q1b, Q2a, Q3, etc.). The summary in CRM must be thorough and match the audio. \n\nVALIDATION RULES:\n1. FAIL: Agent did not confirm the dealership name (e.g., 'MG Ludhiana') as per script.\n2. FAIL: The 'Comments' columns in the CRM do not match the 'Voice of Customer' in the audio.\n3. FAIL: Agent self-filled the survey or guessed answers.\n4. PASS: Dealership confirmed, Name confirmed, and CRM notes accurately reflect the customer's spoken feedback.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 15,
+            "name": "Survey ratings explanation / Correct rating captured",
+            "legend": "Correct Rating updated as per Legend",
+            "question": "Did the agent explain the rating system correctly and capture the rating accurately as per the customer's response?\n\nVALIDATION RULES:\n1. FAIL (Scale Explanation): For Q1 and Q2, agent fails to explain that 1 is 'Extremely Unlikely' and 10 is 'Extremely Likely' and for Q3 and Q4 it is 'Very Poor' to 'Excellent'.\n2. FAIL (Data Integrity): Customer verbalizes a rating (e.g., '8' or 'Good'), but CRM shows a different value (e.g., '10' or 'Excellent').\n3. FAIL (Manipulation): Agent suggests a rating to the customer or influences the choice.\n4. FAIL: Agent answers on behalf of the customer without asking.\n5. PASS: Scale explained, customer gives rating, CRM matches audio exactly.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 16,
+            "name": "Tagging (Ticket)-(Complaints/Potential Escalation)",
+            "legend": "*Ticket creation when required (Complaints/Potential)",
+            "question": "Was a ticket or escalation created for complaints or potential escalations mentioned in the call? \n1) DO NOT require a ticket for generic policy complaints (e.g., standard pricing, location distance, or brand-wide rules). These should only be in VOC notes. \n2) MANDATORY TICKET: Require a ticket only for individual-specific service failures, such as: lack of communication/no callbacks, rude behavior, damaged vehicle, or unresolved technical issues after 2+ visits. If such a specific failure occurred and no ticket is found in the CRM, it is a fail.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 17,
+            "name": "Correct Attribute",
+            "legend": "Correct Attribute updated as per Legend",
+            "question": "Perform a strict one-to-one validation between the audio and CRM columns Q1a-Q4a. Only give a pass/fail here. Contradictions between the customer's audio feedback and the selected CRM attributes must result in a fail. \n1) Identify every attribute marked with '1' or '1.0'. \n2) For EACH flagged attribute, find specific supporting evidence in the audio/transcript. \n3) FAIL if an attribute is flagged (e.g., 'Product Issue') but was never mentioned by the customer. \n4) FAIL if a specific complaint exists in the audio but the corresponding attribute (or 'No Suitable Option') was not flagged. \n5) CROSS-VERIFY: If 'No Suitable Option' is used, ensure it belongs to the correct category (e.g., Workshop Facility vs Product) based on the audio feedback.",
+            "fatal": false,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 18,
+            "name": "Correct disposition selection (C4C & Dialer )",
+            "legend": "Correct dispostion on Dialer/C4C as per Calls scenarios",
+            "question": "Based on the conversation flow, determine if the correct disposition was likely selected (e.g., Completed, Callback, Refused). \nEvaluate the 'Status' and 'Sub-Status' in CRM. If the call was a full interview, it should be 'Closed with Feedback' and 'Full Interview'. If the customer hung up, check if it was marked as 'Dropped' or 'Callback'. Cross-verify if the agent selected 'Refused' only if the customer explicitly denied the survey.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        },
+        {
+            "index": 19,
+            "name": "Rude , Behavioral & Abusive Language, taken/shared caller's personal details with self or others/ Calling Customer from personal number/Sarcastic",
+            "legend": "",
+            "question": "Check for any rude, behavioral, or abusive language. Only fail when you are extremely certain that the agent is behaving negatively. Keep in mind that the transcript almost always will contain 2-3 errors. However transcription mistakes are usually in random segments whereas rude or abusive language would be bunched close together.\n\nVALIDATION RULES:\n1. FAIL: Agent uses profanity, abusive language, or sarcasm.\n2. FAIL: Agent asks for customer's personal details (like home address) irrelevant to the survey.\n3. FAIL: Agent asks customer to call them on a personal mobile number.\n4. FAIL: Agent shares another customer's data.\n5. PASS: Tone is professional and data privacy is maintained.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": false
+        },
+        {
+            "index": 20,
+            "name": "Call Disconnection",
+            "legend": "",
+            "question": "Determine if there was an intentional or premature call disconnection by the agent.\n\nVALIDATION RULES:\n1. FAIL: Agent disconnects the call while the customer is still speaking.\n2. FAIL: Agent disconnects immediately after a difficult question or complaint without closing.\n3. PASS: Call disconnects due to technical error (silence before drop) or customer hangs up.",
+            "fatal": true,
+            "audio_required": true,
+            "crm_required": true
+        }
+    ]
+}

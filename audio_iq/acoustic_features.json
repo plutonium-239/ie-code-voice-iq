@@ -1,0 +1,122 @@
+[
+  {
+    "Feature": "F0 (Pitch) (semitones)",
+    "openSMILE Name": "F0semitoneFrom27.5Hz_sma3nz",
+    "Mathematical Meaning": "Logarithmic fundamental frequency (f0) in semitones relative to 27.5 Hz.",
+    "Physical & Perceptual Meaning": "Perceived Pitch: Reflects the vibration rate of the vocal folds. Primary conveyor of prosody.",
+    "Interpretation Guide (Value Observations)": "Higher values: Higher perceived pitch. Greater variance: High emotional arousal or \"sing-song\" intonation.",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "Loudness (sones)",
+    "openSMILE Name": "Loudness_sma3",
+    "Mathematical Meaning": "Perceived signal intensity computed from an auditory spectrum using an ISO 226-like model.",
+    "Physical & Perceptual Meaning": "Perceived Volume: Correlates with subglottal pressure and vocal effort.",
+    "Interpretation Guide (Value Observations)": "High (> 0.5 sones): High vocal effort, shouting, or high arousal. Low: Whispering, low energy, or sadness.",
+    "Family": "Energy"
+  },
+  {
+    "Feature": "MFCC 1",
+    "openSMILE Name": "mfcc1_sma3",
+    "Mathematical Meaning": "The second Mel-Frequency Cepstral Coefficient (the first after energy).",
+    "Physical & Perceptual Meaning": "Vocal \"Darkness/Brightness\": Captures the coarse spectral tilt across Mel-frequency bands.",
+    "Interpretation Guide (Value Observations)": "Positive (> 0): \"Darker\" or muffled voice. Negative (< 0): \"Brighter\" or sharper voice quality.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "MFCC 2",
+    "openSMILE Name": "mfcc2_sma3",
+    "Mathematical Meaning": "The third Mel-Frequency Cepstral Coefficient.",
+    "Physical & Perceptual Meaning": "Spectral Shape/Timbre: Captures the curvature of the spectrum, defining unique timbre identity.",
+    "Interpretation Guide (Value Observations)": "Positive (> 0): Energy concentration in low-mid frequencies (\"warmth\"). Negative (< 0): A \"thinner\" or more nasal timbre.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "H1-H2 Difference",
+    "openSMILE Name": "logRelF0-H1-H2_sma3nz",
+    "Mathematical Meaning": "Logarithmic difference between the amplitudes of the 1st (H1) and 2nd (H2) harmonics.",
+    "Physical & Perceptual Meaning": "Breathiness: Correlates to the \"open quotient\"—how long the vocal folds stay apart during vibration.",
+    "Interpretation Guide (Value Observations)": "High Positive (> 6 dB): Breathy or \"airy\" voice. Zero/Negative (< 0 dB): Pressed, creaky, or tense vocal quality.",
+    "Family": "Harmonics"
+  },
+  {
+    "Feature": "Alpha Ratio",
+    "openSMILE Name": "alphaRatio_sma3",
+    "Mathematical Meaning": "Ratio of energy in the 50–1000 Hz band versus the 1–5 kHz band.",
+    "Physical & Perceptual Meaning": "Spectral Tilt: Balance between low and high frequencies.",
+    "Interpretation Guide (Value Observations)": "Normal range: -15 to -5 dB. High (> -5 dB): Tense/Pressed voice. Low (< -20 dB): Very soft or breathy voice.",
+    "Family": "Energy"
+  },
+  {
+    "Feature": "Hammarberg Index",
+    "openSMILE Name": "hammarbergIndex_sma3",
+    "Mathematical Meaning": "Ratio of the strongest energy peak in 0–2 kHz to the strongest peak in 2–5 kHz.",
+    "Physical & Perceptual Meaning": "Vocal Efficiency: Amount of high-frequency \"ringing\" or resonance.",
+    "Interpretation Guide (Value Observations)": "Normal range: 20-30 dB. High (> 35 dB): Breathy/Relaxed voice. Low (< 20 dB): Resonant, \"ringing,\" or projected voice.",
+    "Family": "Energy"
+  },
+  {
+    "Feature": "HNR",
+    "openSMILE Name": "HNRdBACF_sma3nz",
+    "Mathematical Meaning": "Harmonics-to-Noise Ratio calculated via Autocorrelation.",
+    "Physical & Perceptual Meaning": "Voice Clarity: Ratio of periodic energy to turbulent aspiration noise.",
+    "Interpretation Guide (Value Observations)": "High (> 20 dB): Clear, healthy voice. Low (< 10 dB): Hoarse, rough, or \"noisy\" voice (vocal fatigue or dysphonia).",
+    "Family": "Harmonics"
+  },
+  {
+    "Feature": "Jitter (Local)",
+    "openSMILE Name": "jitterLocal_sma3nz",
+    "Mathematical Meaning": "Cycle-to-cycle variability in the fundamental frequency periods.",
+    "Physical & Perceptual Meaning": "Perceived Roughness: Micro-instability in vocal fold vibration.",
+    "Interpretation Guide (Value Observations)": "High (> 1.0%): Perceived as \"gravelly\" or unstable. Low (< 0.5%): Smooth, stable phonation.",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "Shimmer (Local)",
+    "openSMILE Name": "shimmerLocaldB_sma3nz",
+    "Mathematical Meaning": "Cycle-to-cycle variability in the peak amplitude of the signal.",
+    "Physical & Perceptual Meaning": "Perceived Hoarseness: Instability in glottal closure and resistance.",
+    "Interpretation Guide (Value Observations)": "High (> 0.5 dB): Perceived as hoarse. Low (< 0.3 dB): Clear and consistent intensity.",
+    "Family": "Energy"
+  },
+  {
+    "Feature": "F1 Frequency (semitones)",
+    "openSMILE Name": "F1frequency_sma3nz",
+    "Mathematical Meaning": "Frequency of the first vocal tract resonance (Formant 1).",
+    "Physical & Perceptual Meaning": "Vowel Height: Linked to jaw opening and tongue height.",
+    "Interpretation Guide (Value Observations)": "High (> 600 Hz): Open mouth, low tongue (e.g., /a/). Low (< 400 Hz): Close mouth, high tongue (e.g., /i/).",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "F2 Frequency (semitones)",
+    "openSMILE Name": "F2frequency_sma3nz",
+    "Mathematical Meaning": "Frequency of the second vocal tract resonance (Formant 2).",
+    "Physical & Perceptual Meaning": "Tongue Frontness: Reflects if the tongue is in the front or back of the mouth.",
+    "Interpretation Guide (Value Observations)": "High (> 2000 Hz): Front vowels (e.g., /e/, /i/). Low (< 1000 Hz): Back vowels (e.g., /u/, /o/).",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "F3 Frequency (semitones)",
+    "openSMILE Name": "F3frequency_sma3nz",
+    "Mathematical Meaning": "Frequency of the third vocal tract resonance (Formant 3).",
+    "Physical & Perceptual Meaning": "Vocal Brilliance: Associated with tongue-tip position and \"sharpness.\"",
+    "Interpretation Guide (Value Observations)": "Stable (~ 2500-3000 Hz): Standard adult male. Higher (> 3200 Hz): Perceived as \"brighter\" or smaller vocal tract.",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "Spectral Slope",
+    "openSMILE Name": "slope0-500_sma3",
+    "Mathematical Meaning": "Linear regression slope of the log power spectrum from 0–500 Hz.",
+    "Physical & Perceptual Meaning": "Vocal Effort: Captures the rate of energy decay in low frequencies.",
+    "Interpretation Guide (Value Observations)": "Steep (< -30 dB/oct): Soft/Muffled voice. Flat (> -10 dB/oct): High effort, \"cutting\" through noise.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "Spectral Flux",
+    "openSMILE Name": "spectralFlux_sma3",
+    "Mathematical Meaning": "Normalized difference between power spectra of consecutive frames.",
+    "Physical & Perceptual Meaning": "Articulatory Stability: Speed of spectral change over time.",
+    "Interpretation Guide (Value Observations)": "High (> 0.2): Rapid articulation or high agitation. Low (< 0.05): Monotone speech or sustained steady sounds.",
+    "Family": "Spectral"
+  }
+]
