@@ -21,7 +21,7 @@ from visualize import generate_dashboard
 class FeatureExtractor:
     """Extract acoustic features using OpenSMILE."""
 
-    def __init__(self, sample_rate: int = 16000, acoustic_features_file: str = 'acoustic_features.json'):
+    def __init__(self, acoustic_features_file: Path, sample_rate: int = 16000):
         self.sample_rate = sample_rate
 
         # Use eGeMAPSv02 - standard feature set for speech analysis
@@ -163,6 +163,7 @@ def compute_pauses(
 def process_conversation(
     audio_path: Path,
     transcript_path: Path,
+    features_path: Path,
 ) -> ConversationFeatures:
     """Process a full conversation and extract all features."""
 
@@ -175,7 +176,7 @@ def process_conversation(
     segments = load_transcript(transcript_path)
 
     # Initialize extractor
-    extractor = FeatureExtractor(sample_rate=16000)
+    extractor = FeatureExtractor(features_path, sample_rate=16000)
 
     # Group segments by speaker
     speaker_segments: dict[str, list[TranscribedSegment]] = {}
@@ -184,6 +185,7 @@ def process_conversation(
         if speaker_id not in speaker_segments:
             speaker_segments[speaker_id] = []
         speaker_segments[speaker_id].append(seg)
+    print(speaker_segments.keys())
 
     # Process each segment and collect by speaker
     speaker_features: dict[str, SpeakerFeatures] = {}
@@ -350,11 +352,14 @@ def main(args):
     audio_path = Path(args.audio)
     transcript_path = Path(args.transcript)
     output_dir = Path(args.output)
+    features_path = Path(args.acoustic_features)
+    with open(args.acoustic_features) as f:
+        features: List[AcousticLLD] = orjson.loads(f.read())
 
     logger.info(f"Processing audio: {audio_path}")
     logger.info(f"Transcript: {transcript_path}")
 
-    conv = process_conversation(audio_path, transcript_path)
+    conv = process_conversation(audio_path, transcript_path, features_path)
 
     logger.info(f"Extracted features for {conv.total_turns} turns, "
                 f"{len(conv.speakers)} speakers, "
@@ -391,7 +396,7 @@ def main(args):
     analysis_html = analyze_conversation(conv, lld_df, utterance_df, roles)
     df = utterance_df[utterance_df.word_count >= 3]
 
-    dashboard_html = generate_dashboard(lld_df, df, roles)
+    dashboard_html = generate_dashboard(lld_df, df, roles, features)
     with open(analysis_path, "w") as f:
         f.write(analysis_html + "\n\n" + dashboard_html)
     logger.info(f"Wrote conversation and audio analysis to {analysis_path}")
@@ -402,6 +407,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Extract speech features from audio + transcript")
     parser.add_argument("audio", type=str, help="Path to audio file")
     parser.add_argument("transcript", type=str, help="Path to transcript JSON")
+    parser.add_argument("acoustic_features", type=str, help="Path to the acoustic features JSON")
     parser.add_argument("-o", "--output", type=str, default="./output", help="Output directory")
     args = parser.parse_args()
 

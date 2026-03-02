@@ -214,7 +214,7 @@ class IQ:
 
 	async def check_all(
 		self, transcript: str, audio: Optional[bytes] = None, crm: Optional[str] = None
-	) -> Tuple[pd.DataFrame, bool, str, Dict[str, str]]:
+	) -> Tuple[pd.DataFrame, bool, Dict[int, Assessment | None], CallSummary]:
 		evaluation = pd.DataFrame(columns=["index", "name", "evaluation", "reason"]).set_index("index")
 		# evaluation.rename
 		final_res = True
@@ -250,10 +250,8 @@ class IQ:
 				final_res = False
 		summaries = await self._summary(answers, transcript)
 
-		html_report = generate_html_report(answers, self.assesment_params, summaries or default_summary, self.call_id or default_userid, 'T46290', 'MGMO', '1st January 2026, 13:37:00')
 		# import ipdb; ipdb.set_trace()
-		designations = {'SPEAKER_A': summaries.designation_SPEAKER_A, 'SPEAKER_B': summaries.designation_SPEAKER_B}
-		return evaluation, final_res, html_report, designations
+		return evaluation, final_res, answers, summaries or default_summary
 
 	# def evaluate(self, llm_assessments: List[Assessment]):
 
@@ -279,12 +277,16 @@ def main(args):
 	# import ipdb; ipdb.set_trace()
 	start = perf_counter()
 	
-	res, final_res, html, designations = asyncio.run(iq.check_all(transcript, audio, crm))
+	res, final_res, answers, summaries = asyncio.run(iq.check_all(transcript, audio, crm))
+	html_report = generate_html_report(answers, iq.assesment_params, summaries, call_id or default_userid, 'T46290', 'MGMO', '1st January 2026, 13:37:00', args.template)
+	designations = {'SPEAKER_A': summaries.designation_SPEAKER_A, 'SPEAKER_B': summaries.designation_SPEAKER_B}
 
 	out_path = Path(args.out_dir or transcript_path.parent)
-	with open(out_path / f"QA Report {call_id}.html", "w", encoding="utf-8") as f:
-		f.write(html)
-	with open(out_path / f"speaker_semantic_map.json", "w") as f:
+	out_path.mkdir(parents=True, exist_ok=True)
+	report_out_path = Path(args.report_out_dir or transcript_path.parent)
+	with open(report_out_path / f"QA Report {call_id}.html", "w", encoding="utf-8") as f:
+		f.write(html_report)
+	with open(out_path / "speaker_semantic_map.json", "w") as f:
 		f.write(orjson.dumps(designations).decode())
 	
 	print("Report generated: report.html")
@@ -306,7 +308,7 @@ if __name__ == "__main__":
 		help="The transcript of the call on which paramters will be evaluated.",
 	)
 	parser.add_argument(
-		"--audio_wav",
+		"--audio_wav", "-wav",
 		type=str,
 		help="The audio recording of the call.",
 	)
@@ -323,7 +325,18 @@ if __name__ == "__main__":
 	parser.add_argument(
 		"--out_dir", "-o",
 		type=str,
+		help="The path to output the extracted results to.",
+	)
+	parser.add_argument(
+		"--report_out_dir", "-ro",
+		type=str,
 		help="The path to output the generated report to.",
+	)
+	parser.add_argument(
+		"--template", "-t",
+		default='report_template.html',
+		type=str,
+		help="The path to the HTML template for the report.",
 	)
 
 	parser.add_argument(

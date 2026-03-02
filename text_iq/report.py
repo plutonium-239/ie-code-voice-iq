@@ -10,7 +10,8 @@ def generate_html_report(
     call_id: str,
     user_id: str,
     process_id: str,
-    processing_time: str
+    processing_time: str,
+    template_path: str
 ) -> str:
     """
     Generates a standalone HTML report by populating 'report_template.html'.
@@ -118,10 +119,6 @@ def generate_html_report(
         rows_html.append(row)
 
     # --- 4. Load Template and Inject Data ---
-    template_path = "report_template.html"
-    
-    if not os.path.exists(template_path):
-        return "Error: report_template.html not found."
 
     with open(template_path, "r", encoding="utf-8") as f:
         html_content = f.read()

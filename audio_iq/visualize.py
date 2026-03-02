@@ -494,12 +494,9 @@ def generate_dashboard_old(df: pd.DataFrame, template_path: Path, output_path: P
     print(f"Dashboard saved to: {output_path}")
 
 
-def generate_dashboard(lld_df: pd.DataFrame, df: pd.DataFrame, roles: Dict[str, str]) -> str:
+def generate_dashboard(lld_df: pd.DataFrame, df: pd.DataFrame, roles: Dict[str, str], features: List[AcousticLLD]) -> str:
     # with open(template_path) as f:
     #     html = f.read()
-
-    with open("acoustic_features.json") as f:
-        features: List[AcousticLLD] = orjson.loads(f.read())
 
     transcript_starts = df.groupby('speaker')['start'].min()
     f0_nz = lld_df[(lld_df['F0semitoneFrom27.5Hz_sma3nz'] != 0) & (lld_df['mean_time'] >= lld_df['speaker'].map(transcript_starts))]
@@ -590,6 +587,8 @@ def main(args):
     data_dir = Path(args.data_dir)
     template_path = Path(args.template)
     output_path = data_dir / (args.outfile_name or "dashboard.html")
+    with open(args.acoustic_features) as f:
+        features: List[AcousticLLD] = orjson.loads(f.read())
 
     # Load data
     df = pd.read_csv(data_dir / "utterances.csv")
@@ -602,7 +601,7 @@ def main(args):
     speakers = df["speaker"].unique()
     print(f"Found {len(speakers)} speakers: {', '.join(speakers)}")
 
-    html = generate_dashboard(lld_df, df, roles)
+    html = generate_dashboard(lld_df, df, roles, features)
     with open(output_path, 'w') as f:
         f.write(html)
 
@@ -618,7 +617,13 @@ if __name__ == "__main__":
         "-t", "--template",
         type=str,
         default="template.html",
-        help="Path to HTML template file (default: template.html)",
+        help="Path to HTML template file",
+    )
+    parser.add_argument(
+        "-f", "--acoustic_features",
+        type=str,
+        default="acoustic_features.json",
+        help="Path to acoustic_features JSON",
     )
     parser.add_argument(
         "-o", "--outfile_name",
