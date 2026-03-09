@@ -96,21 +96,27 @@ def build_dataset():
 	all_samples = []
 	
 	# Iterate over every call folder in outputs/
-	call_folders = [f.path for f in os.scandir(DATA_ROOT) if f.is_dir()]
+	# call_folders = [f.path for f in os.scandir(DATA_ROOT) if f.is_dir()]
+	all_labels = pd.read_csv('all_labels.csv', index_col=0)
 	
-	for folder in call_folders:
-		call_id = os.path.basename(folder)
+	# for folder in call_folders:
+		# call_id = os.path.basename(folder)
+		# utterance_path = os.path.join(folder, 'utterances.csv')
+		# gt_path = os.path.join(folder, 'GT_eval.csv')
+		# if not os.path.exists(utterance_path) or not os.path.exists(gt_path):
+	for call_id, df_gt in all_labels.groupby('call_id'):
+		call_id_clean = call_id.split('@')[0]
 		
-		utterance_path = os.path.join(folder, 'utterances.csv')
-		gt_path = os.path.join(folder, 'GT_eval.csv')
+		utterance_path = os.path.join(DATA_ROOT, call_id_clean, 'utterances.csv')
+		print(utterance_path)
 		
-		if not os.path.exists(utterance_path) or not os.path.exists(gt_path):
+		if not os.path.exists(utterance_path):
 			continue
 			
 		df_utterances = pd.read_csv(utterance_path)
-		df_gt = pd.read_csv(gt_path, header=None, names=['Timestamp', 'Speaker ID', 'Emotion', 'Text'])
+		# df_gt = pd.read_csv(gt_path, header=None, names=['Timestamp', 'Speaker ID', 'Emotion', 'Text'])
 
-		lld = pd.read_parquet(f"{DATA_ROOT}/{call_id}/lld.parquet")
+		lld = pd.read_parquet(f"{DATA_ROOT}/{call_id_clean}/lld.parquet")
 		lld = lld[lld['F0semitoneFrom27.5Hz_sma3nz'] != 0]
 		
 		print(f"Processing {call_id}...")
@@ -118,21 +124,28 @@ def build_dataset():
 		# Pre-process GT for faster lookup
 		# We store GT segments as a list of (start, end, emotion) tuples
 		gt_segments = []
-		for _, row in df_gt.iterrows():
-			# Handle possible varied timestamp formats
-			try:
-				if '-' in str(row['Timestamp']):
-					s, e = row['Timestamp'].split('-')
-				else:
-					continue # Skip malformed
+		# for _, row in df_gt.iterrows():
+		# 	# Handle possible varied timestamp formats
+		# 	try:
+		# 		if '-' in str(row['Timestamp']):
+		# 			s, e = row['Timestamp'].split('-')
+		# 		else:
+		# 			continue # Skip malformed
 				
-				gt_segments.append({
-					'start': parse_timestamp(s),
-					'end': parse_timestamp(e),
-					'emotion': row['Emotion']
-				})
-			except Exception as e:
-				print(f"Error parsing GT timestamp for {call_id}: {e}")
+		# 		gt_segments.append({
+		# 			'start': parse_timestamp(s),
+		# 			'end': parse_timestamp(e),
+		# 			'emotion': row['Emotion']
+		# 		})
+		# 	except Exception as e:
+		# 		print(f"Error parsing GT timestamp for {call_id}: {e}")
+
+		for _, row in df_gt.iterrows():
+			gt_segments.append({
+				'start': row['start_time'],
+				'end': row['end_time'],
+				'emotion': row['emotion']
+			})
 
 		# Process each utterance
 		for _, utt in df_utterances.iterrows():
@@ -144,7 +157,7 @@ def build_dataset():
 			
 			# 1. Determine Label (Overlap Check)
 			is_anomaly = False
-			emotion_label = 'Neutral'
+			emotion_label = 0
 			
 			for gt in gt_segments:
 				# Check for significant overlap or near-exact match
@@ -154,10 +167,10 @@ def build_dataset():
 					emotion_label = gt['emotion']
 					break
 
-			if not is_anomaly:
-				# drop ~50%
-				if np.random.rand() > 0.5:
-					continue
+			# if not is_anomaly:
+			# 	# drop ~50%
+			# 	if np.random.rand() > 0.5:
+			# 		continue
 			
 			# 2. Slice Raw Data
 			# Using 'mean_time' as per your raw dataframe structure
@@ -182,6 +195,13 @@ def build_dataset():
 
 	# Convert to DataFrame
 	final_df = pd.DataFrame(all_samples)
+	num_pos = final_df['is_anomaly'].sum()
+	# sample num_pos negative samples
+	final_df = pd.concat([
+		final_df[final_df['is_anomaly']], 
+		final_df[~final_df['is_anomaly']].sample(n=num_pos, random_state=42)
+	])
+
 	return final_df
 
 # Run it
