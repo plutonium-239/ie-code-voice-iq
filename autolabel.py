@@ -170,6 +170,7 @@ Ensure the number of anomalies remains the same (by checking the texts).
 class S3:
 	def __init__(self) -> None:
 		self.s3_client = boto3.client("s3")
+		os.makedirs("s3_bulk_data", exist_ok=True)
 
 	async def fetch_from_s3(self, process_id: str, call_id: str) -> Tuple[bytes, bytes]:
 		if os.path.exists(f"s3_bulk_data/{call_id}.wav") and os.path.exists(
@@ -192,8 +193,14 @@ class S3:
 		f1 = loop.run_in_executor(
 			None, lambda: self.s3_client.get_object(Bucket="ienergizer-stt", Key=transcript_key)
 		)
-		audio, transcript = await asyncio.gather(f0, f1)
-		return audio["Body"].read(), transcript["Body"].read()
+		audio_f, transcript_f = await asyncio.gather(f0, f1)
+		audio, transcript = audio_f["Body"].read(), transcript_f["Body"].read()
+		with open(f"s3_bulk_data/{call_id}.wav", "wb") as f:
+			f.write(audio)
+		with open(f"s3_bulk_data/{call_id}.json", "wb") as f:
+			f.write(transcript)
+
+		return audio, transcript
 
 
 s3 = S3()
