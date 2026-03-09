@@ -211,7 +211,7 @@ class GeminiClient(MultiModalMultiModelClient):
 		return t
 
 	async def structured_chat_completion[T: BaseModel](
-		self, model: str, system_prompt: ContentUnionDict, inputs: Inputs, response_format: type[T]
+		self, model: str, system_prompt: ContentUnionDict, inputs: Inputs, response_format: type[T], thinking_level: Optional[str] = None
 	) -> Tuple[Optional[T], TokenUsage]:
 		contents = self.format_inputs(inputs)
 		response = await self.client.models.generate_content(
@@ -220,7 +220,7 @@ class GeminiClient(MultiModalMultiModelClient):
 			config={
 				"system_instruction": system_prompt,
 				"response_schema": response_format,
-				"thinking_config": ThinkingConfigDict(thinking_level=ThinkingLevel.MINIMAL),
+				"thinking_config": ThinkingConfigDict(thinking_level=thinking_level or ThinkingLevel.MINIMAL),
 			},
 		)
 		if not isinstance(response.parsed, response_format):
@@ -236,6 +236,11 @@ class Pricing:
 	output_text: float
 
 pricing_per_1M = {
+	'gemini-3.1-pro-preview': Pricing(
+		input_audio=2.0,
+		input_text=2.0,
+		output_text=12.0
+	),
 	'gemini-3-flash-preview': Pricing(
 		input_audio=1.0,
 		input_text=0.5,

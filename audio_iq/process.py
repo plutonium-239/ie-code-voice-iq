@@ -390,16 +390,17 @@ def main(args):
     logger.info(f"Wrote conversation summary to {conversation_path}")
     logger.info(f"Wrote low level descriptors to {lld_path}")
 
-    # Run analysis
-    with open(output_dir / "speaker_semantic_map.json") as f:
-        roles = orjson.loads(f.read())
-    analysis_html = analyze_conversation(conv, lld_df, utterance_df, roles)
-    df = utterance_df[utterance_df.word_count >= 3]
+    if not args.skip_analyze:
+        # Run analysis
+        with open(output_dir / "speaker_semantic_map.json") as f:
+            roles = orjson.loads(f.read())
+        analysis_html = analyze_conversation(conv, lld_df, utterance_df, roles)
+        df = utterance_df[utterance_df.word_count >= 3]
 
-    dashboard_html = generate_dashboard(lld_df, df, roles, features)
-    with open(analysis_path, "w") as f:
-        f.write(analysis_html + "\n\n" + dashboard_html)
-    logger.info(f"Wrote conversation and audio analysis to {analysis_path}")
+        dashboard_html = generate_dashboard(lld_df, df, roles, features)
+        with open(analysis_path, "w") as f:
+            f.write(analysis_html + "\n\n" + dashboard_html)
+        logger.info(f"Wrote conversation and audio analysis to {analysis_path}")
     return conv
 
 
@@ -409,6 +410,7 @@ if __name__ == "__main__":
     parser.add_argument("transcript", type=str, help="Path to transcript JSON")
     parser.add_argument("acoustic_features", type=str, help="Path to the acoustic features JSON")
     parser.add_argument("-o", "--output", type=str, default="./output", help="Output directory")
+    parser.add_argument("--skip_analyze", action=argparse.BooleanOptionalAction, help="Skip analysis")
     args = parser.parse_args()
 
     main(args)

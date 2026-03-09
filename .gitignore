@@ -1,7 +1,9 @@
 MG QA Data/
 data/
 outputs/
+s3_bulk_data/
 *.html
+node_modules/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

@@ -1,7 +1,9 @@
+from io import BytesIO
 from typing import BinaryIO, Dict, Tuple
 import torch
 import torchaudio
 from torchcodec.decoders import AudioDecoder
+from torchcodec.encoders import AudioEncoder
 import struct
 
 # RECVD: b'\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00isommp42\x00\x00\x0cwfree\x00\x00\x00\x00\x00\x00\x00\x00'
@@ -37,3 +39,15 @@ def convert_buffer_to_waveform(
         resamplers[sample_rate] = torchaudio.transforms.Resample(sample_rate, 16000)
     resampled_waveform = resamplers[sample_rate](decoded_samples.data.squeeze(0))
     return resampled_waveform, sample_rate
+
+def convert_waveform_to_buffer(
+    wv: torch.Tensor, sample_rate: int | None = None
+) -> bytes:
+    """Converts given waveform in 16kHz to a readable buffer"""
+    encoded_samples = AudioEncoder(wv, sample_rate=16000)
+
+    with BytesIO() as buf:
+        encoded_samples.to_file_like(buf, format='wav', sample_rate=sample_rate)
+        res = buf.getvalue()
+
+    return res
