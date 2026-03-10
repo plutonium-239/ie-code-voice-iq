@@ -16,6 +16,7 @@
 
   type TranscriptLine = { start: number; end: number; text: string; speaker: [string, string] };
   type Label = { id: string; start_time: number; end_time: number; emotion: number; speaker: string; source: 'gemini' | 'manual'; status: 'suggested' | 'accepted' | 'rejected' };
+  type CallSummary = { call_id: string; process_id: string; status: string };
 
   // --- State ---
   let process_id = '';
@@ -24,7 +25,9 @@
   let currentCallStatus = '';
   let isLoaded = false;
   
-  let previousCalls: { call_id: string, status: string }[] = [];
+  let previousCalls: CallSummary[] = [];
+  let pendingCalls: CallSummary[] = [];
+  let suggestedCalls: CallSummary[] = [];
   
   let transcript: TranscriptLine[] = [];
   let labels: Label[] = [];
@@ -86,6 +89,15 @@
     } catch (e) { console.error("Failed to fetch previous calls"); }
   }
 
+  async function fetchSuggestedCalls() {
+    try {
+      const res = await fetch(`${API_URL}/suggest_calls`);
+      const data = await res.json();
+      pendingCalls = data.pending || [];
+      suggestedCalls = data.suggested || [];
+    } catch (e) { console.error("Failed to fetch suggested calls"); }
+  }
+
   async function loadCall(pid: string, cid: string) {
     try {
       const res = await fetch(`${API_URL}/calls/${cid}/init?process_id=${pid}`, { method: 'POST' });
@@ -142,6 +154,7 @@
     if (confirm("Are you sure you want to finalize labels for this call?")) {
       await syncState();
       await fetch(`${API_URL}/calls/${currentCallId}/submit`, { method: 'POST' });
+      currentCallStatus = "completed";
       alert("Call completed successfully.");
       reset();
     }
@@ -301,10 +314,12 @@
     labels = [];
     if (ws) ws.destroy();
     fetchPreviousCalls();
+    fetchSuggestedCalls();
   }
 
   onMount(() => {
     fetchPreviousCalls();
+    fetchSuggestedCalls();
   });
 
   // Derived state for tables
@@ -315,10 +330,10 @@
 
 <svelte:window on:mouseup={handleGlobalMouseUp} />
 
-<main class="min-h-screen bg-gray-900 text-gray-100 font-sans flex flex-col">
+<main class="min-h-screen bg-gray-900 text-gray-100 font-sans flex flex-col h-screen">
   
   <!-- Header -->
-  <header class="bg-gray-800 border-b border-gray-700 p-4 flex justify-between items-center shadow-md">
+  <header class="bg-gray-800 border-b border-gray-700 p-4 flex justify-between items-center shadow-md flex-shrink-0">
     <div class="flex items-center gap-4">
       <h1 class="text-xl font-bold tracking-wide text-indigo-400">Audio Annotator</h1>
       {#if currentCallId}
@@ -329,7 +344,7 @@
     
     <div class="flex items-center gap-4">
       <select 
-        class="bg-gray-700 border border-gray-600 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500"
+        class="bg-gray-700 border border-gray-600 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 max-w-[150px] sm:max-w-xs text-ellipsis overflow-hidden whitespace-nowrap"
         on:change={(e) => {
           const val = e.currentTarget.value;
           if (val) {
@@ -354,29 +369,89 @@
   </header>
 
   {#if !isLoaded}
-    <!-- Entry Screen -->
-    <div class="flex-1 flex items-center justify-center p-6">
-      <div class="bg-gray-800 p-8 rounded-xl shadow-2xl w-full max-w-md border border-gray-700">
-        <h2 class="text-2xl font-semibold mb-6 text-center">Start Labeling</h2>
+    <!-- Entry Screen with Quick Select -->
+    <div class="flex-1 overflow-y-auto p-6 flex flex-col items-center">
+      
+      <!-- Start Labeling Form -->
+      <div class="bg-gray-800 p-6 rounded-xl shadow-lg w-full max-w-md border border-gray-700 mt-8">
+        <h2 class="text-xl font-semibold mb-6 text-center text-gray-200">Start Labeling</h2>
         <div class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-400 mb-1">Process ID</label>
-            <input type="text" bind:value={process_id} class="w-full bg-gray-900 border border-gray-600 rounded p-2.5 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" placeholder="e.g. PROC_123" />
+            <input type="text" bind:value={process_id} class="w-full bg-gray-900 border border-gray-600 rounded p-2 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" placeholder="e.g. PROC_123" />
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-400 mb-1">Call ID</label>
-            <input type="text" bind:value={call_id} class="w-full bg-gray-900 border border-gray-600 rounded p-2.5 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" placeholder="e.g. CALL_789" />
+            <input type="text" bind:value={call_id} class="w-full bg-gray-900 border border-gray-600 rounded p-2 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition" placeholder="e.g. CALL_789" />
           </div>
           <button 
             on:click={() => loadCall(process_id, call_id)}
             disabled={!process_id || !call_id}
-            class="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-700 disabled:text-gray-500 text-white font-medium py-2.5 rounded transition"
+            class="w-full mt-2 bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-700 disabled:text-gray-500 text-white font-medium py-2 rounded transition shadow-md"
           >
             Fetch Call Data
           </button>
         </div>
       </div>
+
+      <!-- Quick Select Grids -->
+      <div class="w-full mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 pb-12">
+        
+        <!-- Pending Box -->
+        <div class="bg-gray-800/60 rounded-xl border border-yellow-600/50 flex flex-col shadow-xl h-96 overflow-hidden">
+          <div class="bg-yellow-900/20 p-4 border-b border-yellow-600/30 flex justify-center items-center">
+            <h3 class="text-lg font-bold text-yellow-500 tracking-wide">Pending</h3>
+          </div>
+          <div class="flex-1 overflow-y-auto p-3">
+            {#if pendingCalls.length === 0}
+              <div class="h-full flex items-center justify-center text-gray-500 text-sm italic">No pending calls found.</div>
+            {:else}
+              <ul class="space-y-2">
+                {#each pendingCalls as pc}
+                  <li>
+                    <button 
+                      on:click={() => loadCall(pc.process_id, pc.call_id)} 
+                      class="w-full text-left p-3 rounded-lg bg-gray-900/50 hover:bg-gray-700/80 border border-transparent hover:border-yellow-600/30 transition-all flex flex-col gap-1"
+                    >
+                      <div class="font-mono text-sm font-semibold text-gray-200">{pc.call_id}</div>
+                      <div class="text-xs text-gray-500">Process: <span class="text-gray-400">{pc.process_id}</span></div>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        </div>
+
+        <!-- Suggested Box -->
+        <div class="bg-gray-800/60 rounded-xl border border-blue-500/50 flex flex-col shadow-xl h-96 overflow-hidden">
+          <div class="bg-blue-900/20 p-4 border-b border-blue-500/30 flex justify-center items-center">
+            <h3 class="text-lg font-bold text-blue-400 tracking-wide">Suggested</h3>
+          </div>
+          <div class="flex-1 overflow-y-auto p-3">
+            {#if suggestedCalls.length === 0}
+              <div class="h-full flex items-center justify-center text-gray-500 text-sm italic">No suggested calls found.</div>
+            {:else}
+              <ul class="space-y-2">
+                {#each suggestedCalls as sc}
+                  <li>
+                    <button 
+                      on:click={() => loadCall(sc.process_id, sc.call_id)} 
+                      class="w-full text-left p-3 rounded-lg bg-gray-900/50 hover:bg-gray-700/80 border border-transparent hover:border-blue-500/30 transition-all flex flex-col gap-1"
+                    >
+                      <div class="font-mono text-sm font-semibold text-gray-200">{sc.call_id}</div>
+                      <div class="text-xs text-gray-500">Process: <span class="text-gray-400">{sc.process_id}</span></div>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </div>
+        </div>
+
+      </div>
     </div>
+
   {:else}
     
     <div class="flex-1 flex flex-col p-6 gap-6 overflow-hidden">
@@ -583,7 +658,7 @@
       </div>
       
       <!-- Footer Submit -->
-      <div class="flex justify-end border-t border-gray-700 pt-4">
+      <div class="flex justify-end border-t border-gray-700 pt-4 flex-shrink-0">
         <button 
           on:click={submitCall}
           class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2.5 rounded-lg font-medium shadow-lg transition"
@@ -598,24 +673,12 @@
 </main>
 
 <style>
+  :global(:root) {
+    color-scheme: dark; /* Tells the browser to use native dark-mode scrollbars & UI across all child elements */
+  }
+
   :global(body) {
     margin: 0;
     background-color: #111827; /* Tailwind gray-900 */
-  }
-  
-  /* Custom Scrollbar for dark theme */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    background: #1f2937; 
-  }
-  ::-webkit-scrollbar-thumb {
-    background: #374151; 
-    border-radius: 4px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #4b5563; 
   }
 </style>

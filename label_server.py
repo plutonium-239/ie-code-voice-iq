@@ -104,6 +104,18 @@ def list_calls(db: Session = Depends(get_db)):
 	calls = db.query(CallRecord).all()
 	return [{"call_id": c.call_id, "process_id": c.process_id, "status": c.status} for c in calls]
 
+@app.get("/api/suggest_calls")
+def suggest_calls(db: Session = Depends(get_db)):
+	pending = db.query(CallRecord).filter(CallRecord.status == "pending").all()
+	suggested = db.query(LabelState.call_id).where(LabelState.source == "gemini").except_(
+		db.query(CallRecord.call_id)
+	).distinct().all()
+
+	return {
+		'pending': [{"call_id": c.call_id, "process_id": c.process_id, "status": c.status} for c in pending],
+		'suggested': [{"call_id": c.call_id, "process_id": "MGMO", "status": ""} for c in suggested],
+	}
+
 
 @app.post("/api/calls/{call_id}/init")
 async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)):
