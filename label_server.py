@@ -1,6 +1,6 @@
 import os
 import sys
-from typing import List, Optional
+from typing import Dict, List, Optional, Union
 
 import orjson
 from dotenv import load_dotenv
@@ -62,6 +62,9 @@ class LabelState(Base):
 	status = Column(String)  # 'suggested', 'accepted', 'rejected'
 	version = Column(Integer, default=2)
 
+	def __repr__(self) -> str:
+		return f"{self.start_time}-{self.end_time}: [{self.speaker}] - {self.emotion} ({self.source}, {self.status})"
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -76,7 +79,7 @@ def get_db():
 
 # --- Pydantic Schemas ---
 class EmotionLabel(BaseModel):
-	id: Optional[int] = None
+	id: int | str
 	start_time: float
 	end_time: float
 	emotion: int
@@ -111,11 +114,12 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 	audio, t = await s3.fetch_from_s3(process_id, call_id)
 	transcript = [TranscribedSegment(**x) for x in orjson.loads(t)]
 
-	logger.success(f"call_id: {call_id}, call: {call}, labels: {len(labels)}")
+	logger.success(f"call_id: {call_id}, call: {call}, labels: {[f'{l}' for l in labels]}")
 
 	if call is None:
+		logger.info('initing new call')
 		# 2. Get Gemini Suggestions
-		if len(labels) == 0:
+		if len(labels) == 0 and call:
 			gemini_preds = await gem.get_gemini_suggestions(model_name, audio, transcript)
 			assert gemini_preds is not None
 
@@ -154,25 +158,16 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 	old_labels = db.query(LabelState).filter(LabelState.call_id == call_id).all()
 
 	# Create a dictionary keyed by the label ID for fast O(1) lookups
-	old_labels_dict = {label.id: label for label in old_labels}
+	old_labels_dict: Dict[int, LabelState] = {label.id: label for label in old_labels}
+	logger.debug(f'{old_labels_dict=}')
 
-	new_labels_to_add = []
+	new_labels_map: Dict[str, LabelState] = {}
 
 	logger.info(f"Received {len(req.labels)} labels")
 	for lbl in req.labels:
-		logger.warning(lbl)
-		# If the incoming label has an ID and it matches an existing DB record -> UPDATE
-		if getattr(lbl, "id", None) and lbl.id in old_labels_dict:
-			# pop() removes it from the dict so we know it's been processed
-			existing_label = old_labels_dict.pop(lbl.id)
-
-			# Update the fields
-			existing_label.emotion = lbl.emotion
-			existing_label.speaker = lbl.speaker
-			existing_label.status = lbl.status
-
-		# If there's no ID or it doesn't match an existing record -> INSERT
-		else:
+		logger.debug(lbl)
+		# If there is a temp ID -> INSERT
+		if isinstance(lbl.id, str) and lbl.id.startswith('temp_'):
 			new_label = LabelState(
 				call_id=call_id,
 				start_time=lbl.start_time,
@@ -182,25 +177,44 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 				source=lbl.source,
 				status=lbl.status,
 			)
-			new_labels_to_add.append(new_label)
+			new_labels_map[lbl.id] = new_label
+
+		# If the incoming label has an ID and it matches an existing DB record -> UPDATE
+		elif isinstance(lbl.id, int) and lbl.id in old_labels_dict:
+			# pop() removes it from the dict so we know it's been processed
+			existing_label = old_labels_dict.pop(lbl.id)
+
+			# Update the fields
+			existing_label.emotion = lbl.emotion
+			existing_label.speaker = lbl.speaker
+			existing_label.status = lbl.status
+		else:
+			logger.error(f"Unknown label {lbl} is not temp and not in known labels.")
 
 	# 1. Add new records to the database session
-	if new_labels_to_add:
-		db.add_all(new_labels_to_add)
+	if len(new_labels_map) > 0:
+		db.add_all(list(new_labels_map.values()))
 
 	# 2. Handle orphaned records (in DB, but missing from the new request)
-	for orphan_label in old_labels_dict.values():
-		orphan_label.status = "rejected"
+	for oid,orphan_label in old_labels_dict.items():
+		logger.warning(f"Deleted label (in old_labels and not in new): (id={oid}) {orphan_label}")
+		if orphan_label.source == "manual":
+			db.delete(orphan_label)
+		else:
+			logger.critical("This should never happen")
 
 	# Commit the transaction to save all updates, inserts, and deletions
 	db.commit()
+	mapping = {tempid: l.id for tempid,l in new_labels_map.items()}
+	logger.info(f"added new labels map[{mapping}] {[f'{l}' for l in new_labels_map.values()]}")
 
-	return {"status": "synced"}
+	return {"status": "synced", "mapping": mapping}
 
 
 @app.post("/api/calls/{call_id}/submit")
 def submit_call(call_id: str, db: Session = Depends(get_db)):
 	call = db.query(CallRecord).filter(CallRecord.call_id == call_id).first()
+	logger.success(f"Submitting call {call}")
 	if call:
 		call.status = "completed"
 		db.commit()

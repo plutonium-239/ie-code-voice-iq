@@ -21,6 +21,7 @@
   let process_id = '';
   let call_id = '';
   let currentCallId = '';
+  let currentCallStatus = '';
   let isLoaded = false;
   
   let previousCalls: { call_id: string, status: string }[] = [];
@@ -42,6 +43,7 @@
   let pendingRegion: any = null;
   let selectedEmotion = 0;
   let selectedSpeaker = '';
+  let tempIdCounter = 0;
 
   // Derived state for unique speakers (Index 0 is the actual name based on ["SPEAKER_B", "B_0"])
   $: uniqueSpeakers = [...new Set(transcript.map(l => l?.speaker?.[0]).filter(Boolean))];
@@ -91,8 +93,9 @@
       
       transcript = data.transcript;
       // map backend id to local string id for UI tracking
-      labels = data.labels.map((l: any) => ({ ...l, id: l.id?.toString() }));
+      labels = data.labels;
       currentCallId = data.call_id;
+      currentCallStatus = data.status;
       isLoaded = true;
 
       // Decode the base64 audio string into a Blob URL
@@ -116,11 +119,22 @@
   async function syncState() {
     if (!currentCallId) return;
     try {
-      await fetch(`${API_URL}/calls/${currentCallId}/sync`, {
+      const res = await fetch(`${API_URL}/calls/${currentCallId}/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ labels })
       });
+      
+      const data = await res.json();
+      
+      // Update local state IDs based on the mapping returned from the backend
+      if (data.mapping) {
+        labels = labels.map((l: any) => ({
+          ...l,
+          id: data.mapping[l.id] ?? l.id
+        }));
+        redrawAllRegions();
+      }
     } catch (e) { console.error("Sync failed"); }
   }
 
@@ -207,7 +221,7 @@
   function saveManualRegion() {
     if (!pendingRegion) return;
     const newLabel: Label = {
-      // id: crypto.randomUUID(),
+      id: `temp_${tempIdCounter++}`, // Simple incrementing counter
       start_time: pendingRegion.start,
       end_time: pendingRegion.end,
       emotion: selectedEmotion,
@@ -309,6 +323,7 @@
       <h1 class="text-xl font-bold tracking-wide text-indigo-400">Audio Annotator</h1>
       {#if currentCallId}
         <span class="bg-gray-700 px-3 py-1 rounded-full text-sm font-mono text-gray-300">Call: {currentCallId}</span>
+        <span class="px-3 py-1 rounded-full text-sm font-mono {currentCallStatus == "completed" ? "bg-green-700/40 text-green-100" : "bg-yellow-700/40 text-yellow-100"}">{currentCallStatus}</span>
       {/if}
     </div>
     
@@ -482,11 +497,14 @@
                     <th class="px-4 py-2">Time</th>
                     <th class="px-4 py-2">Speaker</th>
                     <th class="px-4 py-2">Emotion</th>
+                    <th class="px-4 py-2">Status</th>
                     <th class="px-4 py-2 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-700">
                   {#each suggestedLabels as item}
+                  <!-- : can only be rejected or suggested, accepts move into accepted labels table -->
+                  {@const rejected = item.status == "rejected"}
                     <tr class="hover:bg-gray-700/50 transition">
                       <td class="px-4 py-3 font-mono text-xs">
                         <button class="text-indigo-400 hover:underline" on:click={() => seekTo(item.start_time)}>
@@ -495,11 +513,12 @@
                       </td>
                       <td class="px-4 py-3 font-mono text-xs text-gray-400">{item.speaker || '-'}</td>
                       <td class="px-4 py-3">{EMOTIONS[item.emotion]}</td>
+                      <td class="px-4 py-3 {rejected ? 'text-red-400' : 'text-yellow-400'}">{item.status}</td>
                       <td class="px-4 py-3 flex justify-end gap-2">
-                        <button on:click={() => acceptLabel(item.id)} class="p-1.5 bg-green-900/40 text-green-400 hover:bg-green-600 hover:text-white rounded transition" title="Accept">
+                        <button on:click={() => acceptLabel(item.id)} class="p-1.5 rounded transition bg-green-900/40 text-green-400 hover:bg-green-600 hover:text-white" title="Accept">
                           <Check size={16} />
                         </button>
-                        <button on:click={() => rejectLabel(item.id)} class="p-1.5 bg-red-900/40 text-red-400 hover:bg-red-600 hover:text-white rounded transition" title="Reject">
+                        <button disabled={rejected} on:click={() => rejectLabel(item.id)} class="p-1.5 rounded transition {rejected ? 'bg-gray-400/40 text-gray-400' : 'bg-red-900/40 text-red-400 hover:bg-red-600 hover:text-white'}" title="Reject">
                           <X size={16} />
                         </button>
                       </td>
