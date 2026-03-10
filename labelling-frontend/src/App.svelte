@@ -102,6 +102,10 @@
     try {
       const res = await fetch(`${API_URL}/calls/${cid}/init?process_id=${pid}`, { method: 'POST' });
       const data = await res.json();
+      if (!res.ok) {
+        alert(`API Error: ${res.status}\n${data.detail}`);
+        return;
+      }
       
       transcript = data.transcript;
       // map backend id to local string id for UI tracking

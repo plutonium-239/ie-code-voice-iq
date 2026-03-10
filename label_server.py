@@ -123,7 +123,11 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 	labels = db.query(LabelState).filter(LabelState.call_id == call_id).all()
 
 	# 1. Fetch from S3
-	audio, t = await s3.fetch_from_s3(process_id, call_id)
+	try:
+		audio, t = await s3.fetch_from_s3(process_id, call_id)
+	except Exception as e:
+		logger.error(f"Call not found in S3 (probably deletion because of size) {process_id}/{call_id}.\n{e}")
+		raise HTTPException(status_code=404, detail="The requested call was not found in S3 (probably deleted because size < 1MB).")
 	transcript = [TranscribedSegment(**x) for x in orjson.loads(t)]
 
 	logger.success(f"call_id: {call_id}, call: {call}, labels: {[f'{l}' for l in labels]}")
