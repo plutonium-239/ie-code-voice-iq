@@ -1,10 +1,11 @@
 import os
 import sys
 from typing import Dict, List, Optional, Union
+import uuid
 
 import orjson
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from pydantic import BaseModel
@@ -33,8 +34,8 @@ Base = declarative_base()
 app = FastAPI()
 app.add_middleware(
 	CORSMiddleware,
-	allow_origins=["*"],  # In production, restrict this to your frontend domain
-	allow_credentials=True,
+	allow_origins=["http://localhost:8090", "http://127.0.0.1:8090"],
+	allow_credentials=False,
 	allow_methods=["*"],
 	allow_headers=["*"],
 )
@@ -237,5 +238,11 @@ def submit_call(call_id: str, db: Session = Depends(get_db)):
 		return {"status": "success"}
 	raise HTTPException(status_code=404, detail="Call not found")
 
+@app.get("/api/")
+def health_check(response: Response):
+	session_id = str(uuid.uuid7())
+	# secure cookies need https
+	# response.set_cookie('session_id', session_id, httponly=True, samesite="none", secure=True)
+	return {'session_id': session_id}
 
 print(gem.session_usage)

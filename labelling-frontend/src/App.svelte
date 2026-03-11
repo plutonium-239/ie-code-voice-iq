@@ -24,6 +24,8 @@
   let currentCallId = '';
   let currentCallStatus = '';
   let isLoaded = false;
+
+  let session_id = '';
   
   let previousCalls: CallSummary[] = [];
   let pendingCalls: CallSummary[] = [];
@@ -80,18 +82,18 @@
   }
 
   // --- API Functions ---
-  const API_URL = 'http://localhost:8000/api'; // Update to your backend
+  let API_URL = 'http://localhost:8000/api'; // Update to your backend
 
   async function fetchPreviousCalls() {
     try {
-      const res = await fetch(`${API_URL}/calls`);
+      const res = await fetch(`${API_URL}/calls`, {'headers': {'X-Session-ID': session_id}});
       previousCalls = await res.json();
     } catch (e) { console.error("Failed to fetch previous calls"); }
   }
 
   async function fetchSuggestedCalls() {
     try {
-      const res = await fetch(`${API_URL}/suggest_calls`);
+      const res = await fetch(`${API_URL}/suggest_calls`, {'headers': {'X-Session-ID': session_id}});
       const data = await res.json();
       pendingCalls = data.pending || [];
       suggestedCalls = data.suggested || [];
@@ -100,7 +102,7 @@
 
   async function loadCall(pid: string, cid: string) {
     try {
-      const res = await fetch(`${API_URL}/calls/${cid}/init?process_id=${pid}`, { method: 'POST' });
+      const res = await fetch(`${API_URL}/calls/${cid}/init?process_id=${pid}`, { method: 'POST', 'headers': {'X-Session-ID': session_id} });
       const data = await res.json();
       if (!res.ok) {
         alert(`API Error: ${res.status}\n${data.detail}`);
@@ -137,7 +139,7 @@
     try {
       const res = await fetch(`${API_URL}/calls/${currentCallId}/sync`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Session-ID': session_id },
         body: JSON.stringify({ labels })
       });
       
@@ -157,7 +159,7 @@
   async function submitCall() {
     if (confirm("Are you sure you want to finalize labels for this call?")) {
       await syncState();
-      await fetch(`${API_URL}/calls/${currentCallId}/submit`, { method: 'POST' });
+      await fetch(`${API_URL}/calls/${currentCallId}/submit`, { method: 'POST', 'headers': {'X-Session-ID': session_id} });
       currentCallStatus = "completed";
       alert("Call completed successfully.");
       reset();
@@ -321,7 +323,27 @@
     fetchSuggestedCalls();
   }
 
-  onMount(() => {
+  onMount(async () => {
+    API_URL = prompt("Where is the API hosted?")
+    if (API_URL.endsWith('/')) {
+      API_URL = API_URL.slice(0,-1)
+    }
+    if (!URL.canParse(API_URL)) {
+      alert("Could not parse URL, make sure it is correct.")
+      location.reload()
+    }
+    try {
+      const response = await fetch(API_URL); 
+      session_id = (await response.json())?.session_id
+      if (!response.ok || session_id === undefined) {
+        alert(`API reached, but returned an error: ${response.status}`);
+        location.reload();
+      }
+      console.log("API is reachable! Proceeding...");
+    } catch (error) {
+      alert(`Could not reach the URL. Make sure it is online and CORS is configured.\nError:${error}`);
+      location.reload();
+    }
     fetchPreviousCalls();
     fetchSuggestedCalls();
   });
