@@ -175,7 +175,7 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 	old_labels = db.query(LabelState).filter(LabelState.call_id == call_id).all()
 
 	# Create a dictionary keyed by the label ID for fast O(1) lookups
-	old_labels_dict: Dict[int, LabelState] = {label.id: label for label in old_labels}
+	old_labels_dict: Dict[int, LabelState] = {str(label.id): label for label in old_labels}
 	logger.debug(f'{old_labels_dict=}')
 
 	new_labels_map: Dict[str, LabelState] = {}
@@ -184,29 +184,31 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 	for lbl in req.labels:
 		logger.debug(lbl)
 		# If there is a temp ID -> INSERT
-		if isinstance(lbl.id, str) and lbl.id.startswith('temp_'):
-			new_label = LabelState(
-				call_id=call_id,
-				start_time=lbl.start_time,
-				end_time=lbl.end_time,
-				emotion=lbl.emotion,
-				speaker=lbl.speaker,
-				source=lbl.source,
-				status=lbl.status,
-			)
-			new_labels_map[lbl.id] = new_label
+		if isinstance(lbl.id, str):
+			if lbl.id.startswith('temp_'):
+				new_label = LabelState(
+					call_id=call_id,
+					start_time=lbl.start_time,
+					end_time=lbl.end_time,
+					emotion=lbl.emotion,
+					speaker=lbl.speaker,
+					source=lbl.source,
+					status=lbl.status,
+				)
+				new_labels_map[lbl.id] = new_label
+			# If the incoming label has an ID and it matches an existing DB record -> UPDATE
+			elif lbl.id in old_labels_dict:
+				# pop() removes it from the dict so we know it's been processed
+				existing_label = old_labels_dict.pop(lbl.id)
 
-		# If the incoming label has an ID and it matches an existing DB record -> UPDATE
-		elif isinstance(lbl.id, int) and lbl.id in old_labels_dict:
-			# pop() removes it from the dict so we know it's been processed
-			existing_label = old_labels_dict.pop(lbl.id)
-
-			# Update the fields
-			existing_label.emotion = lbl.emotion
-			existing_label.speaker = lbl.speaker
-			existing_label.status = lbl.status
+				# Update the fields
+				existing_label.emotion = lbl.emotion
+				existing_label.speaker = lbl.speaker
+				existing_label.status = lbl.status
+			else:
+				logger.error(f"Unknown label {lbl} is not temp and not in known labels.")
 		else:
-			logger.error(f"Unknown label {lbl} is not temp and not in known labels.")
+			logger.critical(f'Received label should not be int!!! {lbl=}')
 
 	# 1. Add new records to the database session
 	if len(new_labels_map) > 0:
