@@ -2,16 +2,26 @@
   import { onMount, tick } from 'svelte';
   import WaveSurfer from 'wavesurfer.js';
   import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js';
+  import Hover from 'wavesurfer.js/dist/plugins/hover.esm.js';
   import { Play, Pause, Check, X, Trash2, Save, LogOut } from 'lucide-svelte';
 
   // --- Constants & Types ---
   const EMOTIONS = {
-    0: 'Neutral',
+    // 0: 'Neutral',
     1: 'Cognitive Load / Hesitation',
     2: 'Cold Anger / Tension',
     3: 'Hot Anger / Aggression',
     4: 'Psychological Distress',
     5: 'Vocal Fry / Disengagement',
+  };
+
+  const EMOTION_COLORS = {
+    // 0: '#9CA3AF', // Neutral (Tailwind Gray-400 fallback)
+    1: '#A89CC8', // Cognitive Load / Hesitation
+    2: '#7EB8D4', // Cold Anger / Tension
+    3: '#D9381E', // Hot Anger / Aggression
+    4: '#3D4FD6', // Psychological Distress
+    5: '#6FA898', // Vocal Fry / Disengagement
   };
 
   type TranscriptLine = { start: number; end: number; text: string; speaker: [string, string] };
@@ -23,6 +33,7 @@
   let call_id = '';
   let currentCallId = '';
   let currentCallStatus = '';
+  let selectedDropdownCall = ''; // Track the dropdown state to allow resetting
   let isLoaded = false;
 
   let session_id = '';
@@ -79,6 +90,24 @@
         showPopup = true;
       }
     }
+  }
+
+  // --- Helper Functions ---
+  function getChannelIdx(speakerStr: string): 0 | 1 | undefined {
+    if (speakerStr === 'SPEAKER_A') return 0;
+    if (speakerStr === 'SPEAKER_B') return 1;
+    return undefined; // Spans both channels (full height) if unknown
+  }
+
+  function getRegionColor(emotion: number, status: string) {
+    const hex = EMOTION_COLORS[emotion as keyof typeof EMOTION_COLORS] || '#9CA3AF';
+    const alpha = status.toLowerCase() === 'suggested' ? 0.3 : 0.6;
+    
+    // Parse hex to RGBA so WaveSurfer can apply opacity
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   }
 
   // --- API Functions ---
@@ -185,9 +214,19 @@
       height: 100,
       cursorColor: '#818cf8',
       normalize: true,
+      // No splitChannels: true here! Keep single stereo unified view.
     });
 
     wsRegions = ws.registerPlugin(RegionsPlugin.create());
+
+    // Add Hover Plugin
+    ws.registerPlugin(Hover.create({
+      lineColor: '#6366f1',
+      lineWidth: 2,
+      labelBackground: '#1f2937',
+      labelColor: '#fff',
+      labelSize: '11px',
+    }));
 
     // 1. Register ALL event listeners BEFORE loading the audio to prevent race conditions
     ws.on('audioprocess', (time) => {
@@ -224,18 +263,17 @@
 
   function drawRegion(label: Label) {
     if (!wsRegions) return;
-    
-    let color = 'rgba(99, 102, 241, 0.3)'; // Default
-    // Use optional chaining / lowercase check to make sure color applies correctly
-    if (label.status?.toLowerCase() === 'suggested') color = 'rgba(234, 179, 8, 0.25)'; // Yellow
-    if (label.status?.toLowerCase() === 'accepted') color = 'rgba(34, 197, 94, 0.4)'; // Green
-    if (label.status?.toLowerCase() === 'rejected') return; // Don't draw rejected
+    if (label.status?.toLowerCase() === 'rejected') return; 
+
+    const color = getRegionColor(label.emotion, label.status || 'accepted');
+    const channelIdx = getChannelIdx(label.speaker);
 
     wsRegions.addRegion({
       id: 'saved_' + label.id, // Explicit ID prefix
       start: Number(label.start_time), // Enforce strict numbers
       end: Number(label.end_time),
       color: color,
+      channelIdx: channelIdx, // 0 for Top/Left, 1 for Bottom/Right, undefined for Full
       drag: false,
       resize: false
     });
@@ -327,6 +365,7 @@
   function reset() {
     isLoaded = false;
     currentCallId = '';
+    selectedDropdownCall = ''; // Reset the dropdown visually
     transcript = [];
     labels = [];
     if (ws) ws.destroy();
@@ -388,12 +427,11 @@
     
     <div class="flex items-center gap-4">
       <select 
+        bind:value={selectedDropdownCall}
         class="bg-gray-700 border border-gray-600 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 max-w-[150px] sm:max-w-xs text-ellipsis overflow-hidden whitespace-nowrap"
         on:change={(e) => {
-          const val = e.currentTarget.value;
-          if (val) {
-            console.log(val)
-            let [cid,pid] = val.split(',')
+          if (selectedDropdownCall) {
+            let [cid,pid] = selectedDropdownCall.split(',')
             loadCall(pid, cid)
           };
         }}
@@ -547,12 +585,12 @@
             </div>
           </div>
 
-          <div class="flex-1 w-full bg-gray-900 rounded-lg p-2 border border-gray-700" bind:this={waveformContainer}></div>
+          <div class="flex-1 w-full bg-gray-900 rounded-lg p-2 border border-gray-700 relative" bind:this={waveformContainer}></div>
           
           <!-- Emotion Popup (Absolute Positioned based on click) -->
           {#if showPopup}
             <div 
-              class="fixed bg-gray-800 border border-gray-600 p-4 rounded-lg shadow-2xl z-50 w-80"
+              class="fixed bg-gray-800 border border-gray-600 p-4 rounded-lg shadow-2xl z-50 w-96"
               style="left: {popupX}px; top: {popupY}px;"
             >
               <h4 class="text-sm font-semibold mb-3 text-gray-300">Select Emotion & Speaker</h4>
@@ -574,10 +612,15 @@
                 </div>
               </div>
 
+              <hr class="border-gray-500 mb-4 w-full">
+
               <div class="flex flex-wrap gap-2 mb-4">
                 {#each Object.entries(EMOTIONS) as [val, label]}
+                  {@const hexColor = EMOTION_COLORS[Number(val)] || '#9CA3AF'}
+                  {@const isSelected = selectedEmotion === Number(val)}
                   <button 
-                    class="px-2.5 py-1.5 text-[11px] font-medium rounded border transition-colors {selectedEmotion === Number(val) ? 'bg-indigo-600 border-indigo-500 text-white shadow-md' : 'bg-gray-700 border-gray-600 text-gray-400 hover:bg-gray-600 hover:text-gray-200'}"
+                    class="px-2.5 py-1.5 text-[12px] font-medium rounded border transition-colors shadow-sm"
+                    style="background-color: {isSelected ? hexColor : 'transparent'}; border-color: {hexColor}; color: {isSelected ? '#ffffff' : hexColor};"
                     on:click={() => selectedEmotion = Number(val)}
                   >
                     {label}
@@ -631,7 +674,7 @@
                         </button>
                       </td>
                       <td class="px-4 py-3 font-mono text-xs text-gray-400">{item.speaker || '-'}</td>
-                      <td class="px-4 py-3">{EMOTIONS[item.emotion]}</td>
+                      <td class="px-4 py-3 font-medium" style="color: {EMOTION_COLORS[item.emotion] || '#9CA3AF'}">{EMOTIONS[item.emotion]}</td>
                       <td class="px-4 py-3 {rejected ? 'text-red-400' : 'text-yellow-400'}">{item.status}</td>
                       <td class="px-4 py-3 flex justify-end gap-2">
                         <button on:click={() => acceptLabel(item.id)} class="p-1.5 rounded transition bg-green-900/40 text-green-400 hover:bg-green-600 hover:text-white" title="Accept">
@@ -680,7 +723,7 @@
                         </button>
                       </td>
                       <td class="px-4 py-3 font-mono text-xs text-gray-400">{item.speaker || '-'}</td>
-                      <td class="px-4 py-3 text-white">{EMOTIONS[item.emotion]}</td>
+                      <td class="px-4 py-3 font-medium" style="color: {EMOTION_COLORS[item.emotion] || '#9CA3AF'}">{EMOTIONS[item.emotion]}</td>
                       <td class="px-4 py-3">
                         <span class="px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider {item.source?.toLowerCase() === 'gemini' ? 'bg-indigo-900/50 text-indigo-300 border border-indigo-700' : 'bg-gray-700 text-gray-300'}">
                           {item.source}
