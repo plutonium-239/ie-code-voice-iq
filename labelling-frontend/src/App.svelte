@@ -102,7 +102,11 @@
 
   async function loadCall(pid: string, cid: string) {
     try {
-      const res = await fetch(`${API_URL}/calls/${cid}/init?process_id=${pid}`, { method: 'POST', 'headers': {'X-Session-ID': session_id} });
+      // URL Encode parameters to prevent special characters (@, :, #, etc) from breaking the fetch route
+      const encodedCid = encodeURIComponent(cid);
+      const encodedPid = encodeURIComponent(pid);
+      
+      const res = await fetch(`${API_URL}/calls/${encodedCid}/init?process_id=${encodedPid}`, { method: 'POST', 'headers': {'X-Session-ID': session_id} });
       const data = await res.json();
       if (!res.ok) {
         alert(`API Error: ${res.status}\n${data.detail}`);
@@ -110,8 +114,10 @@
       }
       
       transcript = data.transcript;
-      // map backend id to local string id for UI tracking
-      labels = data.labels;
+      
+      // Map backend id to explicit strings to guarantee Svelte reactivity works safely on delete/accept
+      labels = (data.labels || []).map((l: any) => ({ ...l, id: String(l.id) }));
+      
       currentCallId = data.call_id;
       currentCallStatus = data.status;
       isLoaded = true;
@@ -137,7 +143,8 @@
   async function syncState() {
     if (!currentCallId) return;
     try {
-      const res = await fetch(`${API_URL}/calls/${currentCallId}/sync`, {
+      const encodedCid = encodeURIComponent(currentCallId);
+      const res = await fetch(`${API_URL}/calls/${encodedCid}/sync`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Session-ID': session_id },
         body: JSON.stringify({ labels })
@@ -149,7 +156,7 @@
       if (data.mapping) {
         labels = labels.map((l: any) => ({
           ...l,
-          id: data.mapping[l.id] ?? l.id
+          id: data.mapping[l.id] !== undefined ? String(data.mapping[l.id]) : String(l.id)
         }));
         redrawAllRegions();
       }
@@ -159,7 +166,8 @@
   async function submitCall() {
     if (confirm("Are you sure you want to finalize labels for this call?")) {
       await syncState();
-      await fetch(`${API_URL}/calls/${currentCallId}/submit`, { method: 'POST', 'headers': {'X-Session-ID': session_id} });
+      const encodedCid = encodeURIComponent(currentCallId);
+      await fetch(`${API_URL}/calls/${encodedCid}/submit`, { method: 'POST', 'headers': {'X-Session-ID': session_id} });
       currentCallStatus = "completed";
       alert("Call completed successfully.");
       reset();
@@ -181,8 +189,7 @@
 
     wsRegions = ws.registerPlugin(RegionsPlugin.create());
 
-    ws.load(audioUrl);
-
+    // 1. Register ALL event listeners BEFORE loading the audio to prevent race conditions
     ws.on('audioprocess', (time) => {
       currentTime = time;
       scrollToActiveTranscript();
@@ -210,15 +217,19 @@
       showPopup = false;
       pendingRegion = region;
     });
+
+    // 2. NOW load the audio (Blob URLs decode so fast they can fire 'ready' instantly)
+    ws.load(audioUrl);
   }
 
   function drawRegion(label: Label) {
     if (!wsRegions) return;
     
     let color = 'rgba(99, 102, 241, 0.3)'; // Default
-    if (label.status === 'suggested') color = 'rgba(234, 179, 8, 0.25)'; // Yellow, higher opacity to ensure visibility
-    if (label.status === 'accepted') color = 'rgba(34, 197, 94, 0.4)'; // Green
-    if (label.status === 'rejected') return; // Don't draw rejected
+    // Use optional chaining / lowercase check to make sure color applies correctly
+    if (label.status?.toLowerCase() === 'suggested') color = 'rgba(234, 179, 8, 0.25)'; // Yellow
+    if (label.status?.toLowerCase() === 'accepted') color = 'rgba(34, 197, 94, 0.4)'; // Green
+    if (label.status?.toLowerCase() === 'rejected') return; // Don't draw rejected
 
     wsRegions.addRegion({
       id: 'saved_' + label.id, // Explicit ID prefix
@@ -287,7 +298,7 @@
     const label = labels.find(l => l.id === id);
     if (!label) return;
     
-    if (label.source === 'gemini') {
+    if (label.source?.toLowerCase() === 'gemini') {
       // Send back to suggestions
       labels = labels.map(l => l.id === id ? { ...l, status: 'rejected' } : l);
     } else {
@@ -324,13 +335,20 @@
   }
 
   onMount(async () => {
-    API_URL = prompt("Where is the API hosted?")
-    if (API_URL.endsWith('/')) {
-      API_URL = API_URL.slice(0,-1)
-    }
-    if (!URL.canParse(API_URL)) {
-      alert("Could not parse URL, make sure it is correct.")
-      location.reload()
+    let _maybe_api_url = sessionStorage.getItem('API_URL');
+    if (_maybe_api_url ?? false) {
+      console.log(`Found API_URL: ${_maybe_api_url}`)
+      API_URL = _maybe_api_url
+    } else {
+      API_URL = prompt("Where is the API hosted?", API_URL) || API_URL;
+      if (API_URL.endsWith('/')) {
+        API_URL = API_URL.slice(0,-1)
+      }
+      if (!URL.canParse(API_URL)) {
+        alert("Could not parse URL, make sure it is correct.")
+        location.reload()
+      }
+      sessionStorage.setItem('API_URL', API_URL);
     }
     try {
       const response = await fetch(API_URL); 
@@ -348,9 +366,9 @@
     fetchSuggestedCalls();
   });
 
-  // Derived state for tables
-  $: suggestedLabels = labels.filter(l => l.source === 'gemini' && l.status !== 'accepted');
-  $: acceptedLabels = labels.filter(l => l.status === 'accepted');
+  // Derived state for tables - Added toLowerCase() logic to be bulletproof against backend drift
+  $: suggestedLabels = labels.filter(l => l.source?.toLowerCase() === 'gemini' && l.status?.toLowerCase() !== 'accepted');
+  $: acceptedLabels = labels.filter(l => l.status?.toLowerCase() === 'accepted');
 
 </script>
 
@@ -605,7 +623,7 @@
                 <tbody class="divide-y divide-gray-700">
                   {#each suggestedLabels as item}
                   <!-- : can only be rejected or suggested, accepts move into accepted labels table -->
-                  {@const rejected = item.status == "rejected"}
+                  {@const rejected = item.status?.toLowerCase() === "rejected"}
                     <tr class="hover:bg-gray-700/50 transition">
                       <td class="px-4 py-3 font-mono text-xs">
                         <button class="text-indigo-400 hover:underline" on:click={() => seekTo(item.start_time)}>
@@ -664,7 +682,7 @@
                       <td class="px-4 py-3 font-mono text-xs text-gray-400">{item.speaker || '-'}</td>
                       <td class="px-4 py-3 text-white">{EMOTIONS[item.emotion]}</td>
                       <td class="px-4 py-3">
-                        <span class="px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider {item.source === 'gemini' ? 'bg-indigo-900/50 text-indigo-300 border border-indigo-700' : 'bg-gray-700 text-gray-300'}">
+                        <span class="px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider {item.source?.toLowerCase() === 'gemini' ? 'bg-indigo-900/50 text-indigo-300 border border-indigo-700' : 'bg-gray-700 text-gray-300'}">
                           {item.source}
                         </span>
                       </td>
