@@ -48,7 +48,7 @@ class CallRecord(Base):
 	__tablename__ = "calls"
 	call_id = Column(String, primary_key=True, index=True)
 	process_id = Column(String, index=True)
-	status = Column(String, default="pending")  # pending, completed
+	status = Column(String, default="pending")  # pending, completed, purged
 
 
 class LabelState(Base):
@@ -108,6 +108,7 @@ def list_calls(db: Session = Depends(get_db)):
 @app.get("/api/suggest_calls")
 def suggest_calls(db: Session = Depends(get_db)):
 	pending = db.query(CallRecord).filter(CallRecord.status == "pending").all()
+	# all calls with a gemini label source but that dont have an entry in the calls table (i.e. not started)
 	suggested = db.query(LabelState.call_id).where(LabelState.source == "gemini").except_(
 		db.query(CallRecord.call_id)
 	).distinct().all()
@@ -128,7 +129,12 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 		audio, t = await s3.fetch_from_s3(process_id, call_id)
 	except Exception as e:
 		logger.error(f"Call not found in S3 (probably deletion because of size) {process_id}/{call_id}.\n{e}")
-		raise HTTPException(status_code=404, detail="The requested call was not found in S3 (probably deleted because size < 1MB).")
+		if call is None:
+			call = CallRecord(call_id=call_id, process_id=process_id)
+			db.add(call)
+		call.status = "purged"
+		db.commit()
+		raise HTTPException(status_code=404, detail="The requested call was not found in S3 (purged because size < 1MB). Try another call.")
 	transcript = [TranscribedSegment(**x) for x in orjson.loads(t)]
 
 	logger.success(f"call_id: {call_id}, call: {call}, labels: {[f'{l}' for l in labels]}")
