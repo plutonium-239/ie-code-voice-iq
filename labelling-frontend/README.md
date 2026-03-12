@@ -8,4 +8,3 @@ bun run dev --port 8090
 ```
 
 This will start listening for incoming browser connections from `localhost:8090`.
-This also needs the API server to be runnning on port 5173.

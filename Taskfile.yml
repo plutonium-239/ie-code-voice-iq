@@ -129,3 +129,12 @@ tasks:
         vars:
           call_id: '{{.ITEM}}'
         ignore_error: true
+
+  build_for_label:
+    dir: labelling-frontend
+    cmds:
+      # - cp ../{autolabel.py,label_server.py,.deploy.env} .
+      # - mv .deploy.env .env
+      - rm dist.zip
+      - bun run build
+      - cd dist && zip -r ../dist.zip *
