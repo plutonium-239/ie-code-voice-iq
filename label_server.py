@@ -1,7 +1,7 @@
 import os
 import sys
-from typing import Dict, List, Optional, Union
 import uuid
+from typing import Dict, List
 
 import orjson
 from dotenv import load_dotenv
@@ -105,17 +105,26 @@ def list_calls(db: Session = Depends(get_db)):
 	calls = db.query(CallRecord).where(CallRecord.status != "purged").all()
 	return [{"call_id": c.call_id, "process_id": c.process_id, "status": c.status} for c in calls]
 
+
 @app.get("/api/suggest_calls")
 def suggest_calls(db: Session = Depends(get_db)):
 	pending = db.query(CallRecord).filter(CallRecord.status == "pending").all()
 	# all calls with a gemini label source but that dont have an entry in the calls table (i.e. not started)
-	suggested = db.query(LabelState.call_id).where(LabelState.source == "gemini").except_(
-		db.query(CallRecord.call_id)
-	).distinct().all()
+	suggested = (
+		db.query(LabelState.call_id)
+		.where(LabelState.source == "gemini")
+		.except_(db.query(CallRecord.call_id))
+		.distinct()
+		.all()
+	)
 
 	return {
-		'pending': [{"call_id": c.call_id, "process_id": c.process_id, "status": c.status} for c in pending],
-		'suggested': [{"call_id": c.call_id, "process_id": "MGMO", "status": ""} for c in suggested],
+		"pending": [
+			{"call_id": c.call_id, "process_id": c.process_id, "status": c.status} for c in pending
+		],
+		"suggested": [
+			{"call_id": c.call_id, "process_id": "MGMO", "status": ""} for c in suggested
+		],
 	}
 
 
@@ -128,19 +137,24 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 	try:
 		audio, t = await s3.fetch_from_s3(process_id, call_id)
 	except Exception as e:
-		logger.error(f"Call not found in S3 (probably deletion because of size) {process_id}/{call_id}.\n{e}")
+		logger.error(
+			f"Call not found in S3 (probably deletion because of size) {process_id}/{call_id}.\n{e}"
+		)
 		if call is None:
 			call = CallRecord(call_id=call_id, process_id=process_id)
 			db.add(call)
 		call.status = "purged"
 		db.commit()
-		raise HTTPException(status_code=404, detail="The requested call was not found in S3 (purged because size < 1MB). Try another call.")
+		raise HTTPException(
+			status_code=404,
+			detail="The requested call was not found in S3 (purged because size < 1MB). Try another call.",
+		)
 	transcript = [TranscribedSegment(**x) for x in orjson.loads(t)]
 
 	logger.success(f"call_id: {call_id}, call: {call}, labels: {[f'{l}' for l in labels]}")
 
 	if call is None:
-		logger.info('initing new call')
+		logger.info("initing new call")
 		# 2. Get Gemini Suggestions
 		if len(labels) == 0 and call:
 			gemini_preds = await gem.get_gemini_suggestions(model_name, audio, transcript)
@@ -182,7 +196,7 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 
 	# Create a dictionary keyed by the label ID for fast O(1) lookups
 	old_labels_dict: Dict[int, LabelState] = {str(label.id): label for label in old_labels}
-	logger.debug(f'{old_labels_dict=}')
+	logger.debug(f"{old_labels_dict=}")
 
 	new_labels_map: Dict[str, LabelState] = {}
 
@@ -191,7 +205,7 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 		logger.debug(lbl)
 		# If there is a temp ID -> INSERT
 		if isinstance(lbl.id, str):
-			if lbl.id.startswith('temp_'):
+			if lbl.id.startswith("temp_"):
 				new_label = LabelState(
 					call_id=call_id,
 					start_time=lbl.start_time,
@@ -214,14 +228,14 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 			else:
 				logger.error(f"Unknown label {lbl} is not temp and not in known labels.")
 		else:
-			logger.critical(f'Received label should not be int!!! {lbl=}')
+			logger.critical(f"Received label should not be int!!! {lbl=}")
 
 	# 1. Add new records to the database session
 	if len(new_labels_map) > 0:
 		db.add_all(list(new_labels_map.values()))
 
 	# 2. Handle orphaned records (in DB, but missing from the new request)
-	for oid,orphan_label in old_labels_dict.items():
+	for oid, orphan_label in old_labels_dict.items():
 		logger.warning(f"Deleted label (in old_labels and not in new): (id={oid}) {orphan_label}")
 		if orphan_label.source == "manual":
 			db.delete(orphan_label)
@@ -230,7 +244,7 @@ def sync_labels(call_id: str, req: SyncStateRequest, db: Session = Depends(get_d
 
 	# Commit the transaction to save all updates, inserts, and deletions
 	db.commit()
-	mapping = {tempid: l.id for tempid,l in new_labels_map.items()}
+	mapping = {tempid: l.id for tempid, l in new_labels_map.items()}
 	logger.info(f"added new labels map[{mapping}] {[f'{l}' for l in new_labels_map.values()]}")
 
 	return {"status": "synced", "mapping": mapping}
@@ -246,11 +260,13 @@ def submit_call(call_id: str, db: Session = Depends(get_db)):
 		return {"status": "success"}
 	raise HTTPException(status_code=404, detail="Call not found")
 
+
 @app.get("/api/")
 def health_check(response: Response):
 	session_id = str(uuid.uuid7())
 	# secure cookies need https
 	# response.set_cookie('session_id', session_id, httponly=True, samesite="none", secure=True)
-	return {'session_id': session_id}
+	return {"session_id": session_id}
+
 
 print(gem.session_usage)
