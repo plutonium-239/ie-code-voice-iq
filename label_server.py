@@ -102,7 +102,7 @@ gem = Gem()
 
 @app.get("/api/calls")
 def list_calls(db: Session = Depends(get_db)):
-	calls = db.query(CallRecord).all()
+	calls = db.query(CallRecord).where(CallRecord.status != "purged").all()
 	return [{"call_id": c.call_id, "process_id": c.process_id, "status": c.status} for c in calls]
 
 @app.get("/api/suggest_calls")
