@@ -1,7 +1,7 @@
 import os
 import sys
 import uuid
-from typing import Dict, List
+from typing import Any, Dict, List
 
 import orjson
 from dotenv import load_dotenv
@@ -65,6 +65,17 @@ class LabelState(Base):
 
 	def __repr__(self) -> str:
 		return f"{self.start_time}-{self.end_time}: [{self.speaker}] - {self.emotion} ({self.source}, {self.status})"
+
+	def to_dict(self) -> Dict[str, Any]:
+		return {
+			'start_time': self.start_time, 
+			'end_time': self.end_time, 
+			'emotion': self.emotion, 
+			'speaker': self.speaker, 
+			'source': self.source, 
+			'status': self.status, 
+			'id': self.id
+		}
 
 
 Base.metadata.create_all(bind=engine)
@@ -161,8 +172,7 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 			assert gemini_preds is not None
 
 			for pred in gemini_preds.labels:
-				db.add(
-					LabelState(
+				lbl = LabelState(
 						call_id=call_id,
 						start_time=pred.start_time,
 						end_time=pred.end_time,
@@ -171,9 +181,9 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 						source="gemini",
 						status="suggested",
 					)
-				)
+				db.add(lbl)
+				labels.append(lbl)
 			db.commit()
-			labels = gemini_preds
 
 		# 3. Save Call & Initial Suggestions to DB
 		new_call = CallRecord(call_id=call_id, process_id=process_id)
@@ -185,7 +195,7 @@ async def init_call(call_id: str, process_id: str, db: Session = Depends(get_db)
 		"call_id": call.call_id,
 		"status": call.status,
 		"transcript": transcript,
-		"labels": labels,
+		"labels": [lbl.to_dict() for lbl in labels],
 		"audio": b64_encode(audio),
 	}
 

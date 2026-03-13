@@ -3,7 +3,7 @@
   import WaveSurfer from 'wavesurfer.js';
   import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js';
   import Hover from 'wavesurfer.js/dist/plugins/hover.esm.js';
-  import { Play, Pause, Check, X, Trash2, Save, LogOut } from 'lucide-svelte';
+  import { Play, Pause, Check, X, Trash2, Save, LogOut, CircleDashed, Plus } from 'lucide-svelte';
 
   // --- Constants & Types ---
   const EMOTIONS = {
@@ -481,8 +481,10 @@
         
         <!-- Pending Box -->
         <div class="bg-gray-800/60 rounded-xl border border-yellow-600/50 flex flex-col shadow-xl h-96 overflow-hidden">
-          <div class="bg-yellow-900/20 p-4 border-b border-yellow-600/30 flex justify-center items-center">
+          <div class="bg-yellow-900/20 p-4 border-b border-yellow-600/30 flex justify-between items-center">
+            <CircleDashed class="bg-gray-900 text-xs py-0.5 rounded-full"/>
             <h3 class="text-lg font-bold text-yellow-500 tracking-wide">Pending</h3>
+            <span class="bg-gray-900 text-xs px-2 py-0.5 rounded-full">{pendingCalls.length}</span>
           </div>
           <div class="flex-1 overflow-y-auto p-3">
             {#if pendingCalls.length === 0}
@@ -507,8 +509,10 @@
 
         <!-- Suggested Box -->
         <div class="bg-gray-800/60 rounded-xl border border-blue-500/50 flex flex-col shadow-xl h-96 overflow-hidden">
-          <div class="bg-blue-900/20 p-4 border-b border-blue-500/30 flex justify-center items-center">
+          <div class="bg-blue-900/20 p-4 border-b border-blue-500/30 flex justify-between items-center">
+            <Plus class="bg-gray-900 text-xs py-0.5 rounded-full"/>
             <h3 class="text-lg font-bold text-blue-400 tracking-wide">Suggested</h3>
+            <span class="bg-gray-900 text-xs px-2 py-0.5 rounded-full">{suggestedCalls.length}</span>
           </div>
           <div class="flex-1 overflow-y-auto p-3">
             {#if suggestedCalls.length === 0}
