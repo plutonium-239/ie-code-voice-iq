@@ -157,7 +157,7 @@ Ensure the number of anomalies remains the same (by checking the texts).
 					system_prompt=self.prompt,
 					inputs=inputs,
 					response_format=LabelList,
-					thinking_level="low",
+					thinking_level="high",
 				)
 			self.session_usage += usage
 			return res
@@ -215,9 +215,9 @@ async def main(args):
 
 	# res = await gem.get_gemini_suggestions_parted(args.model, audio, transcript)
 	res = await gem.get_gemini_suggestions(args.model, audio, transcript)
-	logger.info(gem.session_usage)
+	logger.info(f'{args.model}: {gem.session_usage} Est cost = {gem.session_usage.cost(args.model):.6f} USD')
 	assert res is not None
-	db.query(LabelState).filter(LabelState.call_id == args.call_id).delete()
+	# db.query(LabelState).filter(LabelState.call_id == args.call_id).delete()
 
 	labels = []
 	for pred in res.labels:
@@ -228,7 +228,7 @@ async def main(args):
 				end_time=pred.end_time,
 				emotion=pred.emotion,
 				speaker=pred.speaker,
-				source="gemini",
+				source="gemini-high",
 				status="suggested",
 			)
 		)
