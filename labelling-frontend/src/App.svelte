@@ -263,7 +263,7 @@
 
   function drawRegion(label: Label) {
     if (!wsRegions) return;
-    if (label.status?.toLowerCase() === 'rejected') return; 
+    if (label.status === 'rejected') return; 
 
     const color = getRegionColor(label.emotion, label.status || 'accepted');
     const channelIdx = getChannelIdx(label.speaker);
@@ -336,7 +336,7 @@
     const label = labels.find(l => l.id === id);
     if (!label) return;
     
-    if (label.source?.toLowerCase() === 'gemini') {
+    if (label.source.startsWith('gemini')) {
       // Send back to suggestions
       labels = labels.map(l => l.id === id ? { ...l, status: 'rejected' } : l);
     } else {
@@ -406,8 +406,8 @@
   });
 
   // Derived state for tables - Added toLowerCase() logic to be bulletproof against backend drift
-  $: suggestedLabels = labels.filter(l => l.source?.toLowerCase() === 'gemini' && l.status?.toLowerCase() !== 'accepted');
-  $: acceptedLabels = labels.filter(l => l.status?.toLowerCase() === 'accepted');
+  $: suggestedLabels = labels.filter(l => l.source.startsWith('gemini') && l.status !== 'accepted');
+  $: acceptedLabels = labels.filter(l => l.status === 'accepted');
 
 </script>
 
@@ -670,7 +670,7 @@
                 <tbody class="divide-y divide-gray-700">
                   {#each suggestedLabels as item}
                   <!-- : can only be rejected or suggested, accepts move into accepted labels table -->
-                  {@const rejected = item.status?.toLowerCase() === "rejected"}
+                  {@const rejected = item.status === "rejected"}
                     <tr class="hover:bg-gray-700/50 transition">
                       <td class="px-4 py-3 font-mono text-xs">
                         <button class="text-indigo-400 hover:underline" on:click={() => seekTo(item.start_time)}>
@@ -729,7 +729,7 @@
                       <td class="px-4 py-3 font-mono text-xs text-gray-400">{item.speaker || '-'}</td>
                       <td class="px-4 py-3 font-medium" style="color: {EMOTION_COLORS[item.emotion] || '#9CA3AF'}">{EMOTIONS[item.emotion]}</td>
                       <td class="px-4 py-3">
-                        <span class="px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider {item.source?.toLowerCase() === 'gemini' ? 'bg-indigo-900/50 text-indigo-300 border border-indigo-700' : 'bg-gray-700 text-gray-300'}">
+                        <span class="px-2 py-0.5 text-[10px] rounded-full uppercase tracking-wider {item.source.startsWith('gemini') ? 'bg-indigo-900/50 text-indigo-300 border border-indigo-700' : 'bg-gray-700 text-gray-300'}">
                           {item.source}
                         </span>
                       </td>

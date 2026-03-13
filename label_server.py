@@ -123,7 +123,7 @@ def suggest_calls(db: Session = Depends(get_db)):
 	# all calls with a gemini label source but that dont have an entry in the calls table (i.e. not started)
 	suggested = (
 		db.query(LabelState.call_id)
-		.where(LabelState.source == "gemini")
+		.where(LabelState.source != "manual")
 		.except_(db.query(CallRecord.call_id))
 		.distinct()
 		.all()
