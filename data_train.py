@@ -2,8 +2,15 @@ import pandas as pd
 import numpy as np
 import os
 import glob
+from pandas.errors import SettingWithCopyWarning
 from scipy.signal import find_peaks
 from scipy.stats import skew, kurtosis
+import bisect
+
+from sqlalchemy import over
+
+import warnings
+warnings.simplefilter(action='ignore', category=SettingWithCopyWarning)
 
 # --- CONFIGURATION ---
 DATA_ROOT = 'outputs'  # Where your call_id folders are
@@ -63,10 +70,9 @@ def extract_features(segment_df):
 		series = segment_df[col].values
 		
 		# 1. Distribution Stats
-		features[f'{col}_mean'] = np.mean(series)
-		features[f'{col}_std'] = np.std(series)
-		features[f'{col}_p95'] = np.percentile(series, 95)
-		features[f'{col}_p05'] = np.percentile(series, 5)
+		features[f'{col}_mean'] = series.mean()
+		features[f'{col}_std'] = series.std()
+		features[f'{col}_p05'], features[f'{col}_p95'] = np.percentile(series, [5, 95])
 		features[f'{col}_range'] = features[f'{col}_p95'] - features[f'{col}_p05']
 		
 		# 2. Shape/Morphology (Crucial for anomalies)
@@ -76,17 +82,29 @@ def extract_features(segment_df):
 		# 3. Dynamics (Derivatives)
 		# How fast is the feature changing? (e.g. rapid loudness shifts)
 		velocity = np.diff(series)
-		features[f'{col}_velocity_mean'] = np.mean(np.abs(velocity))
-		features[f'{col}_velocity_std'] = np.std(velocity)
+		features[f'{col}_velocity_mean'] = np.abs(velocity).mean()
+		features[f'{col}_velocity_std'] = velocity.std()
 		
 		# 4. Peak Analysis
 		# We look for peaks that stand out from the local noise
-		peaks, props = find_peaks(series, prominence=np.std(series))
+		peaks, props = find_peaks(series, prominence=(series.std(), 5*series.std()))
 		features[f'{col}_num_peaks'] = len(peaks)
 		if len(peaks) > 0:
-			features[f'{col}_avg_peak_prominence'] = np.mean(props['prominences'])
+			features[f'{col}_avg_peak_prominence'] = props['prominences'].mean()
+			top3_peak_idx = props['prominences'].argsort()[:-4:-1]
+			widths_peak = (props['right_bases'] - props['left_bases'])[top3_peak_idx].tolist() + [None]*2
+			prominences_peak = props['prominences'][top3_peak_idx].tolist() + [None]*2
+			features[f'{col}_peak_prominence_1'] = prominences_peak[0]
+			features[f'{col}_peak_width_1'] = widths_peak[0]
+			features[f'{col}_peak_prominence_2'] = prominences_peak[1] or 0
+			features[f'{col}_peak_width_2'] = widths_peak[1] or np.nan
+			features[f'{col}_peak_prominence_3'] = prominences_peak[2] or 0
+			features[f'{col}_peak_width_3'] = widths_peak[2] or np.nan
 		else:
 			features[f'{col}_avg_peak_prominence'] = 0.0
+			features[f'{col}_peak_prominence_1'], features[f'{col}_peak_prominence_2'], features[f'{col}_peak_prominence_3'] = [0]*3
+			features[f'{col}_peak_width_1'], features[f'{col}_peak_width_2'], features[f'{col}_peak_width_3'] = [np.nan]*3
+		# import ipdb; ipdb.set_trace()
 
 	return features
 
@@ -97,7 +115,7 @@ def build_dataset():
 	
 	# Iterate over every call folder in outputs/
 	# call_folders = [f.path for f in os.scandir(DATA_ROOT) if f.is_dir()]
-	all_labels = pd.read_csv('all_labels.csv', index_col=0)
+	all_labels = pd.read_csv('all_labels_accept_or_gemhigh.csv', index_col=0)
 	
 	# for folder in call_folders:
 		# call_id = os.path.basename(folder)
@@ -124,33 +142,61 @@ def build_dataset():
 		# Pre-process GT for faster lookup
 		# We store GT segments as a list of (start, end, emotion) tuples
 		gt_segments = []
-		# for _, row in df_gt.iterrows():
-		# 	# Handle possible varied timestamp formats
-		# 	try:
-		# 		if '-' in str(row['Timestamp']):
-		# 			s, e = row['Timestamp'].split('-')
-		# 		else:
-		# 			continue # Skip malformed
-				
-		# 		gt_segments.append({
-		# 			'start': parse_timestamp(s),
-		# 			'end': parse_timestamp(e),
-		# 			'emotion': row['Emotion']
-		# 		})
-		# 	except Exception as e:
-		# 		print(f"Error parsing GT timestamp for {call_id}: {e}")
-
+		
+		# ! replace timestamps with utterance timestamps
+		# counted_column = df_utterances.columns.to_list().index('counted')
+		df_utterances['counted'] = False
 		for _, row in df_gt.iterrows():
-			gt_segments.append({
-				'start': row['start_time'],
-				'end': row['end_time'],
-				'emotion': row['emotion']
-			})
+			speaker_mask = df_utterances['speaker'] == row['speaker']
+			df_utt_spk = df_utterances[speaker_mask]
+			df_utt_spk['counted'] = False
+			# df_utt: |----|   |-|    |----|   |---|    |----|  |--|
+			# row   :   |----|                |---|       |------|    
+			# the following should be true:
+			# df_utt[start_utt].start <= row_start < row_end <= df_utt[end_utt].end
+			start_utt = bisect.bisect_right(df_utt_spk['end'].values, row['start_time'])
+			end_utt = bisect.bisect_right(df_utt_spk['start'].values, row['end_time'])
+
+			if not (
+				start_utt == len(df_utt_spk) and row['start_time'] > df_utt_spk['end'].max()
+			) or not (
+				end_utt == 0 and row['end_time'] < df_utt_spk['start'].min()
+			):
+				for i in range(start_utt, end_utt):
+					indx = df_utt_spk.iloc[i].name
+					overlap = min(df_utt_spk.loc[indx, 'end'], row['end_time']) - max(df_utt_spk.loc[indx, 'start'], row['start_time'])
+					if overlap > 0.2*(row['end_time'] - row['start_time']):
+						df_utt_spk.loc[indx, 'counted'] = True
+
+			# import ipdb; ipdb.set_trace()
+			# 2. Slice Raw Data
+			# Using 'mean_time' as per your raw dataframe structure
+			mask = (lld['mean_time'] >= row['start_time']) & \
+				   (lld['mean_time'] <= row['end_time']) & \
+				   (lld['speaker'] == row['speaker'])
+			
+			segment_data = lld[mask]
+			
+			# 3. Extract Features
+			feats = extract_features(segment_data)
+			
+			if feats:
+				# Add metadata
+				feats['call_id'] = call_id
+				feats['start'] = row['start_time']
+				feats['end'] = row['end_time']
+				feats['is_anomaly'] = True
+				feats['emotion'] = row['emotion']
+				
+				all_samples.append(feats)
+			df_utterances.loc[speaker_mask, 'counted'] = df_utt_spk['counted']
 
 		# Process each utterance
 		for _, utt in df_utterances.iterrows():
 			# Assume utterances.csv has 'start', 'end', 'speaker' columns
 			# You might need to adapt column names based on your actual utterances.csv
+			if utt['counted']:
+				continue
 			u_start = parse_timestamp(utt['start'])
 			u_end = parse_timestamp(utt['end'])
 			u_speaker = utt['speaker']
@@ -159,9 +205,8 @@ def build_dataset():
 			is_anomaly = False
 			emotion_label = 0
 			
+			# and the utterance ending right after u_end
 			for gt in gt_segments:
-				# Check for significant overlap or near-exact match
-				# Using a 0.5s tolerance to account for slight misalignment
 				if abs(u_start - gt['start']) < 1.0 and abs(u_end - gt['end']) < 1.0:
 					is_anomaly = True
 					emotion_label = gt['emotion']

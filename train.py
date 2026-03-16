@@ -10,14 +10,19 @@ import argparse
 plt.theme('pro')
 
 
-def evaluate_binary(model, x, y, mode='train', threshold=0.5):
+def evaluate_binary(model, x, y, mode='train', threshold=0.5, markdown=False):
 	"""Evaluate a binary classifier and print metrics."""
 	y_pred_probs = model.predict_proba(x)[:, 1]
 	y_pred = (y_pred_probs > threshold).astype(int)
-	print(f"=== Binary model – {mode.upper()} === ({threshold=})")
-	print(classification_report(y, y_pred))
-	print("ROC-AUC:", roc_auc_score(y, y_pred_probs))
-
+	res = ''
+	res += f"=== Binary model – {mode.upper()} === ({threshold=})\n"
+	if markdown:
+		res += '```\n'
+	res += classification_report(y, y_pred) + '\n'
+	res += f"ROC-AUC: {roc_auc_score(y, y_pred_probs)}\n"
+	if markdown:
+		res += '```\n'
+	return res
 
 def evaluate_multiclass(model, x, y, label_names, mode='train', threshold=0.5):
 	"""Evaluate a multi-class classifier and print/plot metrics."""
@@ -67,8 +72,8 @@ def main(args, params={}):
 	)
 	model_bin.fit(x_train, y_bin_train)
 
-	evaluate_binary(model_bin, x_train, y_bin_train, 'train', threshold=args.threshold)
-	evaluate_binary(model_bin, x_test, y_bin_test, 'test', threshold=args.threshold)
+	print(evaluate_binary(model_bin, x_train, y_bin_train, 'train', threshold=args.threshold))
+	print(evaluate_binary(model_bin, x_test, y_bin_test, 'test', threshold=args.threshold))
 
 	return
 
