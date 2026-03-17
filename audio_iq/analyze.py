@@ -349,7 +349,7 @@ def analyze_conversation(conv: ConversationFeatures, lld: pd.DataFrame, udf: pd.
     Analyze conversation and log findings.
     Returns total anomaly count.
     """
-    all_anomalies: List[UtteranceAnomaly] = []
+    all_anomalies: Dict[str, List[UtteranceAnomaly]] = {}
     speaker_summaries: list[SpeakerSummary] = []
 
     transcript_starts = udf.groupby('speaker')['start'].min() + 10
@@ -377,7 +377,7 @@ def analyze_conversation(conv: ConversationFeatures, lld: pd.DataFrame, udf: pd.
                 severity=a['priority'],
                 interpretation=a['type']
             )
-            all_anomalies.append(utt)
+            all_anomalies[speaker_id].append(utt)
             logger.warning(
                 f"[ANOMALY] {utt.start_time} - {utt.end_time} {speaker_id} [{roles[speaker_id]}]: "
                 f"{utt.severity} — {utt.interpretation}"
@@ -528,10 +528,10 @@ import html
 from typing import List
 
 def _html_summary(
-    conv: 'ConversationFeatures',
-    speakers: List['SpeakerSummary'],
-    dynamics: 'DynamicsSummary',
-    anomalies: List['UtteranceAnomaly'],
+    conv: ConversationFeatures,
+    speakers: List[SpeakerSummary],
+    dynamics: DynamicsSummary,
+    anomalies: Dict[str, UtteranceAnomaly],
     roles: Dict[str, str]
 ) -> str:
     """

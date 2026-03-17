@@ -16,7 +16,7 @@ vars:
     # - "69ddc04721412a48365682f87a57a48d"
     # - "1659f3f5472df1de547546a2300e4542"
     # - "30c89e014f2c1e0a4fcdba54493de4dd"
-
+    # 
     # - "62fa19087c79166077097db915947439"
     # - "5031cecb35a9f6624367beee751e55cd"
     # - "6a9b090e6ec2b25b37a5209a1ae75f50"
@@ -28,7 +28,52 @@ vars:
       # - "7c4f80fb27b124f4396affcb2e047091"
       # - "2dada8d71c65da82653162976f6b03f3"
     # - "714f65cf1a817a145964ff8d39874109"
-    - "34deadfc0b41689e051160bd5f5762fb"
+    # - "34deadfc0b41689e051160bd5f5762fb"
+
+  call_ids_to_label:
+    # sh: cat calls_for_labelling.txt
+    sh: cat calls_batch3.txt
+    # - "376be2475d121eff28335da67ad3a8cc"
+    # - "5797d82c4c4207967a1dd3ac6b90f678"
+    # - "2501b8cd396eca736e7cb9312f97ff74"
+    # - "17077fb06c73ec5c07a670f1581833c9"
+    # - "34deadfc0b41689e051160bd5f5762fb"
+    # - "7f278bf9359b25346935c93361f1772f"
+    # - "096e83142068fad10e83e498372df606"
+    # - "2b9f743a337b888d2b2243932d9af3de"
+    # - "512b792727259b1a7fee6af80d9ab8e6"
+    # - "04956851043ebe30179740ab03438ef6"
+    # - "483af4345070a205631ad9e344cd9dd1"
+    # - "452f75014765d251529257211634ea1e"
+    # - "37c5968b6ec2d488426a41e457d1f1a1"
+    # - "2f79b0c829012d647441c7e72c5d53ea"
+    # - "520b291b5df47b6838de0cb802983a0f"
+    # - "453cfa25616b4a34693642d0785f54a7"
+    # - "2ad13f2e161cf5e0571f079c20f2e97c"
+    # - "2b0c2ccc664f8ce322aa4a3e1ef96884"
+    # - "77c8cceb735c218554a00e290dc63203"
+    # - "19f79f5c7dc9cb34382b8c5c4932420d"
+    # - "793f338442dbde2207bc4a942e678f02"
+    # - "2b83d06c262f71c50756d9564269d65e"
+    # - "4c7671083c49270f2401140656d5412a"
+    # - "413c5ddf3d81d35a29f99e013d48df36"
+    # - "79cab7c43d903b897082bd7f37911b4f"
+    # - "1f05ba0011df5413755e661216d73dbf"
+    # - "59606266537f2bbc14d409970cd03e1a"
+    # - "243bccc158bf257c102507d21565594e"
+    # - "04761ef93bf9f9e4187adf20313e53f4"
+    # - "6fdc03e96541d4ea42a6616e1de0bf99"
+    # - "0a4a7fd12475903503af0b2f00340213"
+    # - "6f2d15476793aa09463103c170b26682"
+    # - "4cf2b23669575b9e4aed18f8259bf264"
+    # - "39298a827ced2ae26903f0774ecf1b34"
+    # - "379507166597fc5b5517128e5ebd6817"
+    # - "12dfb53c5752fa4334d23d6224dc2167"
+    # - "6e4afe370ffbad1e6e758daf50d46a35"
+    # - "249c1270389e50a82ce169a856b036f1"
+    # - "6ec03a313326b9851e88c01945091852"
+    # - "17180c0c67e5a1e047c1ad1363d24413"
+    # - "3d4f7ae9475ace3b7d921e2d184d426e"
 
 tasks:
   default:
@@ -52,3 +97,56 @@ tasks:
       - uv run audio_iq/process.py "{{.audio}}" "{{.transcript}}" audio_iq/acoustic_features.json -o outputs/{{.call_id}}
       - uv run audio_iq/visualize.py outputs/{{.call_id}} -t audio_iq/audio_visualization_template.html -f audio_iq/acoustic_features.json
       - uv run stitch.py "raw_reports/QA Report {{.call_id}}@10.148.213.7:5060.html" outputs/{{.call_id}}/analysis.html -o "reports/QA Report {{.call_id}}@10.148.213.7:5060.html"
+
+  make_lld:
+    requires:
+      vars: 
+        - call_id
+    vars:
+      transcript: 's3_bulk_data/{{.call_id}}@10.148.213.7:5060.json'
+      audio: 's3_bulk_data/{{.call_id}}@10.148.213.7:5060.wav'
+    status:
+      - test -f "outputs/{{.call_id}}/lld.parquet"
+    cmd: uv run audio_iq/process.py "{{.audio}}" "{{.transcript}}" audio_iq/acoustic_features.json -o outputs/{{.call_id}} --skip_analyze
+
+  _temp_for_labelling:
+    deps:
+      - for: {var: call_ids_to_label}
+        task: make_lld
+        vars:
+          call_id: '{{.ITEM}}'
+
+  label-single:
+    requires:
+      vars: 
+        - call_id
+    cmds:
+      - uv run autolabel.py MGMO "{{.call_id}}@10.148.213.7:5060"
+
+  label:
+    cmds:
+      - for: {var: call_ids_to_label}
+        task: label-single
+        vars:
+          call_id: '{{.ITEM}}'
+        ignore_error: true
+
+  build_for_label:
+    dir: labelling-frontend
+    cmds:
+      # - cp ../{autolabel.py,label_server.py,.deploy.env} .
+      # - mv .deploy.env .env
+      - rm dist.zip
+      - bun run build
+      - cd dist && zip -r ../dist.zip *
+
+  make_s5cmd_runfile:
+    requires:
+      vars:
+        - call_ids_file
+    vars:
+      call_ids_to_get:
+        sh: cat "{{.call_ids_file}}"
+    cmds:
+      - awk '{ print "cp s3://ienergizer-stt/audio/process/batch/MGMO/"$0"@10.148.213.7:5060.wav s3_bulk_data/"; print "cp s3://ienergizer-stt/transcript/process/batch/MGMO/"$0"@10.148.213.7:5060.json s3_bulk_data/" }' "{{.call_ids_file}}" > "/tmp/for_s5cmd_{{.call_ids_file}}"
+      - s5cmd run "/tmp/for_s5cmd_{{.call_ids_file}}"
