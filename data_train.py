@@ -1,3 +1,4 @@
+import argparse
 import pandas as pd
 import numpy as np
 import os
@@ -110,12 +111,12 @@ def extract_features(segment_df):
 
 # --- MAIN LOGIC ---
 
-def build_dataset():
+def build_dataset(labels_csv: str):
 	all_samples = []
 	
 	# Iterate over every call folder in outputs/
 	# call_folders = [f.path for f in os.scandir(DATA_ROOT) if f.is_dir()]
-	all_labels = pd.read_csv('all_labels_accept_or_gemhigh.csv', index_col=0)
+	all_labels = pd.read_csv(labels_csv, index_col=0)
 	
 	# for folder in call_folders:
 		# call_id = os.path.basename(folder)
@@ -126,9 +127,10 @@ def build_dataset():
 		call_id_clean = call_id.split('@')[0]
 		
 		utterance_path = os.path.join(DATA_ROOT, call_id_clean, 'utterances.csv')
-		print(utterance_path)
+		# print(utterance_path)
 		
 		if not os.path.exists(utterance_path):
+			print(f"Skipping {call_id} - missing utterances.csv")
 			continue
 			
 		df_utterances = pd.read_csv(utterance_path)
@@ -249,10 +251,14 @@ def build_dataset():
 
 	return final_df
 
-# Run it
-process_evaluationsmd()
-train_df = build_dataset()
-print(f"Dataset created with {len(train_df)} samples.")
-print(train_df['emotion'].value_counts())
-print(train_df['is_anomaly'].value_counts())
-import ptpython; ptpython.embed(globals(), locals())
+if __name__ == '__main__':
+	parser = argparse.ArgumentParser()
+	parser.add_argument('labels_csv', type=str, help='The CSV containing per-segment labels (db export format) from which dataset will be made.')
+	args = parser.parse_args()
+
+	# process_evaluationsmd()
+	train_df = build_dataset(args.labels_csv)
+	print(f"Dataset created with {len(train_df)} samples.")
+	print(train_df['emotion'].value_counts())
+	print(train_df['is_anomaly'].value_counts())
+	import ptpython; ptpython.embed(globals(), locals())
