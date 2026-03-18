@@ -63,6 +63,7 @@ def best_trial_analyzer(trial: optuna.trial.FrozenTrial):
 	model_bin.fit(x_train, y_bin_train)
 
 	note = f'# Evaluations (Trial {trial.number})\n'
+	note += f'`{trial.number},{trial.values[0]:.3f},{trial.values[1]:.3f}`\n'
 	note += '## Train Set\n'
 	note += evaluate_binary(model_bin, x_train, y_bin_train, 'train', threshold=args.threshold, markdown=True)
 	note += '\n## Test Set\n'
@@ -84,7 +85,7 @@ def best_trial_analyzer(trial: optuna.trial.FrozenTrial):
 	# optuna_dashboard.save_plotly_graph_object()
 
 def main(args):
-	study_name = f"xgboost {args.dataset.split('/')[-1].split('.')[0]} {datetime.now().strftime('%Y/%m/%d-%H:%M')}"
+	study_name = args.resume_study or f"xgboost {args.dataset.split('/')[-1].split('.')[0]} {datetime.now().strftime('%Y/%m/%d-%H:%M')}"
 	if args.track:
 		storage = optuna.storages.RDBStorage('sqlite:///optuna_studies.sqlite3')
 	else:
@@ -96,6 +97,7 @@ def main(args):
 		# sampler=optuna.samplers.GPSampler(), # GPSampler hangs for some reason
 		sampler=optuna.samplers.NSGAIISampler(),
 		pruner=optuna.pruners.NopPruner(),
+		load_if_exists=args.resume_study is not None
 	)
 	study.set_metric_names(['ROC-AUC-test', '+ve-F1-test'])
 	if args.track:
@@ -113,6 +115,7 @@ if __name__ == '__main__':
 	parser.add_argument('--threshold', '-t', default=0.5, type=float, help='Classification threshold')
 	parser.add_argument('--track', default=True, action=argparse.BooleanOptionalAction, help='Whether to track this study in Optuna Dashboard or not (default: True)')
 	parser.add_argument('--num_trials', '-n', default=100, type=int, help='Number of optimization runs')
+	parser.add_argument('--resume_study', type=str, help='Name of the study to resume (the study must exist in the database)')
 
 	args = parser.parse_args()
 
