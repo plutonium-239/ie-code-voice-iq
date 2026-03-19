@@ -3,6 +3,7 @@ name = "voice-iq"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "accelerate>=1.13.0",
     "boto3>=1.42.59",
     "datasets>=4.8.2",
     "evaluate>=0.4.6",
