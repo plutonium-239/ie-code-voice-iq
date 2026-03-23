@@ -22,6 +22,8 @@ from transformers import (
 )
 from transformers.utils import check_min_version
 from transformers.utils.versions import require_version
+import mlflow
+import mlflow.config
 
 mp.set_start_method('fork')
 logger = logging.getLogger(__name__)
@@ -31,6 +33,11 @@ check_min_version("4.57.0.dev0")
 
 require_version("datasets>=1.14.0", "To fix: pip install -r examples/pytorch/audio-classification/requirements.txt")
 
+mlflow.set_experiment('wav2vec2 CLShead direct')
+# os.environ["MLFLOW_EXPERIMENT_NAME"] = 
+# os.environ["MLFLOW_FLATTEN_PARAMS"] = "1"
+mlflow.config.enable_system_metrics_logging()
+mlflow.config.set_system_metrics_sampling_interval(5)
 
 def random_subsample(wav: np.ndarray, max_length: float, sample_rate: int = 16000):
 	"""Randomly sample chunks of `max_length` seconds from the input audio"""
