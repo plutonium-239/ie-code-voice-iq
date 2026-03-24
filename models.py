@@ -52,7 +52,7 @@ class Conv1DClassifier(nn.Module):
         self.classifier = nn.Linear(hidden_channels * 2, num_classes)
         self.num_classes = num_classes
 
-    def forward(self, input_values, attention_mask=None):
+    def forward(self, input_values, attention_mask=None, **kwargs):
         # input_values shape: (batch_size, seq_len, input_dim)
         # PyTorch Conv1d expects: (batch_size, channels, seq_len)
         x = input_values.transpose(1, 2)
@@ -91,7 +91,7 @@ class MambaLLDClassifier(nn.Module):
         self.mamba = MambaModel(self.config)
         self.classifier = nn.Linear(d_model, num_classes)
 
-    def forward(self, input_values, attention_mask=None):
+    def forward(self, input_values, attention_mask=None, **kwargs):
         # 1. Project LLDs to d_model
         embeds = self.feature_projection(input_values) # (B, L, d_model)
         
