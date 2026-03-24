@@ -75,7 +75,7 @@ class Conv1DClassifier(nn.Module):
         logits = self.classifier(pooled)
 
         loss = None
-        if labels:
+        if labels is not None:
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
             loss = self.loss_fct(logits.view(-1, self.num_classes), labels.view(-1))
             
@@ -133,7 +133,7 @@ class MambaLLDClassifier(nn.Module):
         logits = self.classifier(pooled)
         
         loss = None
-        if labels:
+        if labels is not None:
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
             loss = self.loss_fct(logits.view(-1, self.num_classes), labels.view(-1))
             
