@@ -117,7 +117,7 @@ def main():
 
     # 4. Configure Training Arguments
     training_args.group_by_length = True
-    training_args.gradient_checkpointing = True
+    # training_args.gradient_checkpointing = True
     training_args.bf16 = torch.cuda.is_available()
 
 
