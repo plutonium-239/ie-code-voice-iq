@@ -1,0 +1,140 @@
+import os
+import numpy as np
+import torch
+from dataclasses import dataclass
+from typing import Dict, List, Union
+
+from datasets import load_dataset
+from transformers import (
+    TrainingArguments,
+    Trainer,
+)
+from simple_parsing import ArgumentParser
+import evaluate
+import mlflow
+import mlflow.config
+import models
+
+
+@dataclass
+class VariableLengthSequenceCollator:
+    """
+    A simple collator that pads variable-length sequences (both 1D raw audio and 2D LLDs)
+    to the maximum length in the batch.
+    """
+    def __call__(self, features: List[Dict[str, Union[List[float], torch.Tensor, int]]]) -> Dict[str, torch.Tensor]:
+        # Extract inputs and labels
+        input_values = [torch.tensor(feature["input_values"], dtype=torch.float32) for feature in features]
+        labels = [feature["labels"] for feature in features]
+
+        # Pad sequences to max length in this batch
+        # batch_first=True returns shape (batch_size, seq_len, num_features)
+        input_values_padded = torch.nn.utils.rnn.pad_sequence(input_values, batch_first=True, padding_value=0.0)
+
+        # Create an attention mask (1 for real data, 0 for padding)
+        # We look at the first feature dimension to determine length
+        attention_mask = torch.zeros(input_values_padded.shape[:2], dtype=torch.long)
+        for i, seq in enumerate(input_values):
+            attention_mask[i, :len(seq)] = 1
+
+        return {
+            "input_values": input_values_padded,
+            "attention_mask": attention_mask,
+            "labels": torch.tensor(labels, dtype=torch.long),
+        }
+
+@dataclass
+class ModelDataArguments:
+    # The name of the dataset to use (via the datasets library)
+    dataset_name: str
+    # Path to pretrained model or model identifier from huggingface.co/models
+    model_name_or_path: str = "facebook/wav2vec2-base"
+    # The configuration name of the dataset to use
+    dataset_config: str | None = None
+    # Name of the column containing low level audio features
+    lld_column: str = "lld"
+    # Name of the label column
+    label_column: str = "emotion"
+
+
+def main():
+    parser = ArgumentParser()
+    parser.add_arguments(ModelDataArguments, dest="x")
+    parser.add_arguments(TrainingArguments, dest="train")
+    allargs = parser.parse_args()
+    args : ModelDataArguments = allargs.x
+    training_args : TrainingArguments = allargs.train
+
+    mlflow.set_experiment('LLDs')
+    # os.environ["MLFLOW_EXPERIMENT_NAME"] = 
+    # os.environ["MLFLOW_FLATTEN_PARAMS"] = "1"
+    mlflow.config.enable_system_metrics_logging()
+    mlflow.config.set_system_metrics_sampling_interval(5)
+
+    print(f"Loading dataset {args.dataset_name}...")
+    dataset = load_dataset(args.dataset_name, args.dataset_config, split="train") # using 10% for quick testing, remove `[:10%]` for full run
+    eval_dataset = load_dataset(args.dataset_name, args.dataset_config, split="test") # adjust split name if needed
+
+    # 3. Prepare Dataset
+    def prepare_dataset(batch):
+        # The 'lld' column is an Array2D (list of lists)
+        # We pass it directly. The collator will convert it to a Tensor and pad it.
+        batch["input_values"] = batch[args.lld_column]
+        batch["labels"] = batch[args.label_column]
+        return batch
+
+    print("Processing datasets (extracting audio arrays and tokenizing text)...")
+    train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=4)
+    eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4)
+
+    # Extract number of labels from the dataset features
+    num_labels = dataset.features[args.label_column].num_classes
+    id2label = {str(i): name for i, name in enumerate(dataset.features[args.label_column].names)}
+    label2id = {name: str(i) for i, name in enumerate(dataset.features[args.label_column].names)}
+    num_features = dataset.features[args.lld_column].shape[1]
+
+    # 4. Setup Metrics and Collator
+    data_collator = VariableLengthSequenceCollator()
+    accuracy_metric = evaluate.load("accuracy")
+    f1_metric = evaluate.load("f1")
+    roc_auc_metric = evaluate.load("roc_auc", "multiclass")
+
+    # 1. Load Processor and Model
+    print(f"Loading processor and model from {args.model_name_or_path}...")
+    model = models.get_model(args.model_name_or_path, num_features, num_labels)
+
+    def compute_metrics(eval_pred):
+        predictions = np.argmax(eval_pred.predictions, axis=1)
+        labels = eval_pred.label_ids
+
+        return {
+            "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
+            "f1": f1_metric.compute(predictions=predictions, references=labels, average="weighted")["f1"],
+            "roc_auc": roc_auc_metric.compute(predictions=predictions, references=labels, multi_class="ovr")["roc_auc"],
+        }
+
+    # 4. Configure Training Arguments
+    training_args.group_by_length = True
+    training_args.gradient_checkpointing = True
+    training_args.bf16 = torch.cuda.is_available()
+
+
+    # 5. Initialize Trainer and Train
+    trainer = Trainer(
+        model=model,
+        data_collator=data_collator,
+        args=training_args,
+        compute_metrics=compute_metrics,
+        train_dataset=train_dataset,
+        eval_dataset=eval_dataset,
+    )
+
+    print("Starting training...")
+    trainer.train()
+
+    print(f"Saving final model to {training_args.output_dir}...")
+    trainer.save_model(training_args.output_dir)
+    print("Done!")
+
+if __name__ == "__main__":
+    main()
