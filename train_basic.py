@@ -81,6 +81,8 @@ def main():
         # We pass it directly. The collator will convert it to a Tensor and pad it.
         batch["input_values"] = batch[args.lld_column]
         batch["labels"] = batch[args.label_column]
+        # length needs to be added if we want to use training_args.group_by_length (which reduces compute wasted on padding)
+        batch["length"] = len(batch[args.lld_column])
         return batch
 
     print("Processing datasets (extracting audio arrays and tokenizing text)...")
