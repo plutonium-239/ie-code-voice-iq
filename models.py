@@ -6,7 +6,8 @@ from transformers import (
     Mamba2Config,
     Mamba2Model,
     PatchTSTConfig,
-    PatchTSTForClassification
+    PatchTSTForClassification,
+    PretrainedConfig
 )
 from transformers.modeling_outputs import SequenceClassifierOutput
 
@@ -20,7 +21,12 @@ class Conv1DClassifier(nn.Module):
     """
     def __init__(self, input_dim: int, num_classes: int, hidden_channels: int = 128):
         super().__init__()
-        self.config = {"model_type": "conv1d"} # Mock config for HF Trainer compatibility
+        self.config = PretrainedConfig(
+            model_type="conv1d",
+            input_dim=input_dim,
+            num_classes=num_classes,
+            hidden_channels=hidden_channels
+        )
         
         self.conv_blocks = nn.Sequential(
             # Block 1
