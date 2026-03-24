@@ -1,3 +1,4 @@
+from typing import Optional
 import torch
 import torch.nn as nn
 from transformers import (
@@ -51,8 +52,15 @@ class Conv1DClassifier(nn.Module):
         self.global_pool = nn.AdaptiveAvgPool1d(1)
         self.classifier = nn.Linear(hidden_channels * 2, num_classes)
         self.num_classes = num_classes
+        self.loss_fct = None
 
-    def forward(self, input_values, attention_mask=None, **kwargs):
+    def forward(
+        self, 
+        input_values: torch.FloatTensor, 
+        labels: Optional[torch.LongTensor]=None,
+        attention_mask=None, 
+        **kwargs
+    ):
         # input_values shape: (batch_size, seq_len, input_dim)
         # PyTorch Conv1d expects: (batch_size, channels, seq_len)
         x = input_values.transpose(1, 2)
@@ -65,8 +73,13 @@ class Conv1DClassifier(nn.Module):
         features = self.conv_blocks(x)
         pooled = self.global_pool(features).squeeze(-1) # (batch_size, hidden_channels * 2)
         logits = self.classifier(pooled)
+
+        loss = None
+        if labels:
+            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
+            loss = self.loss_fct(logits.view(-1, self.num_classes), labels.view(-1))
             
-        return SequenceClassifierOutput(logits=logits)
+        return SequenceClassifierOutput(logits=logits, loss=loss)
 
 
 # TODO: add option for conv feature projector
@@ -90,8 +103,14 @@ class MambaLLDClassifier(nn.Module):
         # The base Mamba model (we pass embeds directly instead of token IDs)
         self.mamba = MambaModel(self.config)
         self.classifier = nn.Linear(d_model, num_classes)
+        self.loss_fct = None
 
-    def forward(self, input_values, attention_mask=None, **kwargs):
+    def forward(self, 
+        input_values: torch.FloatTensor, 
+        labels: Optional[torch.LongTensor]=None, 
+        attention_mask=None, 
+        **kwargs
+    ):
         # 1. Project LLDs to d_model
         embeds = self.feature_projection(input_values) # (B, L, d_model)
         
@@ -112,8 +131,13 @@ class MambaLLDClassifier(nn.Module):
             
         # 4. Classify
         logits = self.classifier(pooled)
+        
+        loss = None
+        if labels:
+            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
+            loss = self.loss_fct(logits.view(-1, self.num_classes), labels.view(-1))
             
-        return SequenceClassifierOutput(logits=logits, hidden_states=outputs.hidden_states)
+        return SequenceClassifierOutput(logits=logits, loss=loss, hidden_states=outputs.hidden_states)
 
 
 def get_model(name: str, num_features: int, num_classes: int, max_seq_len: int = 1024):
