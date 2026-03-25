@@ -104,7 +104,7 @@
     "Family": "Frequency"
   },
   {
-    "Feature": "Spectral Slope",
+    "Feature": "Spectral Slope (0-500 Hz)",
     "openSMILE Name": "slope0-500_sma3",
     "Mathematical Meaning": "Linear regression slope of the log power spectrum from 0–500 Hz.",
     "Physical & Perceptual Meaning": "Vocal Effort: Captures the rate of energy decay in low frequencies.",
@@ -117,6 +117,86 @@
     "Mathematical Meaning": "Normalized difference between power spectra of consecutive frames.",
     "Physical & Perceptual Meaning": "Articulatory Stability: Speed of spectral change over time.",
     "Interpretation Guide (Value Observations)": "High (> 0.2): Rapid articulation or high agitation. Low (< 0.05): Monotone speech or sustained steady sounds.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "F1 Bandwidth",
+    "openSMILE Name": "F1bandwidth_sma3nz",
+    "Mathematical Meaning": "Frequency width (in Hz) of the first vocal tract resonance (Formant 1).",
+    "Physical & Perceptual Meaning": "Formant Damping: Reflects energy loss in the vocal tract, often linked to nasalization or breathiness.",
+    "Interpretation Guide (Value Observations)": "High values: More damped, less defined resonance (often breathier). Low values: Sharp, clear resonant peak.",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "F2 Bandwidth",
+    "openSMILE Name": "F2bandwidth_sma3nz",
+    "Mathematical Meaning": "Frequency width (in Hz) of the second vocal tract resonance (Formant 2).",
+    "Physical & Perceptual Meaning": "Formant Damping: Reflects articulatory dynamics and energy loss at mid-frequencies.",
+    "Interpretation Guide (Value Observations)": "High values: Transitioning speech sounds or less defined articulation. Low values: Steady, clearly articulated vowels.",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "F3 Bandwidth",
+    "openSMILE Name": "F3bandwidth_sma3nz",
+    "Mathematical Meaning": "Frequency width (in Hz) of the third vocal tract resonance (Formant 3).",
+    "Physical & Perceptual Meaning": "High-Frequency Damping: Reflects energy spread in the upper resonant frequencies.",
+    "Interpretation Guide (Value Observations)": "High values: Diffuse high-frequency energy. Low values: Sharp high-frequency resonance, often perceived as a 'ringing' voice.",
+    "Family": "Frequency"
+  },
+  {
+    "Feature": "F1 Relative Amplitude",
+    "openSMILE Name": "F1amplitudeLogRelF0_sma3nz",
+    "Mathematical Meaning": "Logarithmic ratio of the amplitude of the first formant (F1) relative to the fundamental frequency (F0) amplitude.",
+    "Physical & Perceptual Meaning": "F1 Prominence: The relative strength of the lowest vocal tract resonance.",
+    "Interpretation Guide (Value Observations)": "Higher values: Strong, prominent first formant (open vowels). Lower values: Weaker F1 relative to the base pitch.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "F2 Relative Amplitude",
+    "openSMILE Name": "F2amplitudeLogRelF0_sma3nz",
+    "Mathematical Meaning": "Logarithmic ratio of the amplitude of the second formant (F2) relative to the fundamental frequency (F0) amplitude.",
+    "Physical & Perceptual Meaning": "F2 Prominence: The relative strength of the mid-frequency vocal tract resonance.",
+    "Interpretation Guide (Value Observations)": "Higher values: Strongly pronounced front/mid vowels. Lower values: Weaker second formant presence.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "F3 Relative Amplitude",
+    "openSMILE Name": "F3amplitudeLogRelF0_sma3nz",
+    "Mathematical Meaning": "Logarithmic ratio of the amplitude of the third formant (F3) relative to the fundamental frequency (F0) amplitude.",
+    "Physical & Perceptual Meaning": "F3 Prominence: The relative strength of the high-frequency vocal tract resonance.",
+    "Interpretation Guide (Value Observations)": "Higher values: More \"ringing\" or projected voice quality. Lower values: Muffled or less brilliant voice.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "H1-A3 Difference",
+    "openSMILE Name": "logRelF0-H1-A3_sma3nz",
+    "Mathematical Meaning": "Logarithmic difference between the amplitude of the first harmonic (H1) and the amplitude of the third formant (A3).",
+    "Physical & Perceptual Meaning": "Spectral Tilt (High Frequencies): Indicates the amount of high-frequency energy relative to the fundamental.",
+    "Interpretation Guide (Value Observations)": "Low/Negative: High vocal effort, tense, or pressed voice (more high-frequency energy). High: Breathy, relaxed, or soft voice.",
+    "Family": "Harmonics"
+  },
+  {
+    "Feature": "MFCC 3",
+    "openSMILE Name": "mfcc3_sma3",
+    "Mathematical Meaning": "The fourth Mel-Frequency Cepstral Coefficient.",
+    "Physical & Perceptual Meaning": "Spectral Envelope Details: Captures finer variations in the vocal tract shape and timbre.",
+    "Interpretation Guide (Value Observations)": "Value shifts indicate detailed articulatory movements, phonetic transitions, and speaker-specific vocal traits.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "MFCC 4",
+    "openSMILE Name": "mfcc4_sma3",
+    "Mathematical Meaning": "The fifth Mel-Frequency Cepstral Coefficient.",
+    "Physical & Perceptual Meaning": "High-Resolution Timbre: Captures complex curvature in the spectral envelope.",
+    "Interpretation Guide (Value Observations)": "Values correlate strongly with nuanced phoneme identity and subtle changes in vocal tract configuration.",
+    "Family": "Spectral"
+  },
+  {
+    "Feature": "Spectral Slope (500-1500 Hz)",
+    "openSMILE Name": "slope500-1500_sma3",
+    "Mathematical Meaning": "Linear regression slope of the log power spectrum from 500 to 1500 Hz.",
+    "Physical & Perceptual Meaning": "Mid-Frequency Decay: Captures the rate of energy decay in the mid-frequency range of speech.",
+    "Interpretation Guide (Value Observations)": "Steeper (< -20 dB/oct): Softer speech with rapidly dropping mid-range energy. Flatter (> -10 dB/oct): Increased vocal effort and projection.",
     "Family": "Spectral"
   }
 ]
