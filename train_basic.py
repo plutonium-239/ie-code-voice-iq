@@ -6,6 +6,7 @@ from typing import Dict, List, Union
 
 from datasets import load_dataset
 from transformers import (
+    EvalPrediction,
     TrainingArguments,
     Trainer,
 )
@@ -105,14 +106,15 @@ def main():
     print(f"Loading processor and model from {args.model_name_or_path}...")
     model = models.get_model(args.model_name_or_path, num_features, num_labels)
 
-    def compute_metrics(eval_pred):
+    def compute_metrics(eval_pred: EvalPrediction):
         predictions = np.argmax(eval_pred.predictions, axis=1)
         labels = eval_pred.label_ids
+        probs = torch.softmax(eval_pred.predictions, dim=1)
 
         return {
             "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
             "f1": f1_metric.compute(predictions=predictions, references=labels, average="weighted")["f1"],
-            "roc_auc": roc_auc_metric.compute(prediction_scores=eval_pred.predictions, references=labels, multi_class="ovr")["roc_auc"],
+            "roc_auc": roc_auc_metric.compute(prediction_scores=probs, references=labels, multi_class="ovr")["roc_auc"],
         }
 
     # 4. Configure Training Arguments
