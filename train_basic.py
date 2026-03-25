@@ -109,7 +109,7 @@ def main():
     def compute_metrics(eval_pred: EvalPrediction):
         predictions = np.argmax(eval_pred.predictions, axis=1)
         labels = eval_pred.label_ids
-        probs = torch.softmax(eval_pred.predictions, dim=1)
+        probs = torch.softmax(torch.from_numpy(eval_pred.predictions), dim=1).numpy()
 
         return {
             "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
