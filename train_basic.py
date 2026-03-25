@@ -1,7 +1,7 @@
 import os
 import numpy as np
 import torch
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from typing import Dict, List, Union
 
 from datasets import load_dataset
@@ -122,6 +122,8 @@ def main():
     # training_args.gradient_checkpointing = True
     training_args.bf16 = torch.cuda.is_available()
 
+    mlflow.start_run()
+    mlflow.log_params(asdict(args))
 
     # 5. Initialize Trainer and Train
     trainer = Trainer(
@@ -139,6 +141,7 @@ def main():
     print(f"Saving final model to {training_args.output_dir}...")
     trainer.save_model(training_args.output_dir)
     print("Done!")
+    mlflow.end_run()
 
 if __name__ == "__main__":
     main()
