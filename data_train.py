@@ -23,7 +23,10 @@ ACOUSTIC_COLS = [
 	'mfcc2_sma3', 'logRelF0-H1-H2_sma3nz', 'alphaRatio_sma3',
 	'hammarbergIndex_sma3', 'HNRdBACF_sma3nz', 'jitterLocal_sma3nz',
 	'shimmerLocaldB_sma3nz', 'F1frequency_sma3nz', 'F2frequency_sma3nz',
-	'F3frequency_sma3nz', 'slope0-500_sma3', 'spectralFlux_sma3'
+	'F3frequency_sma3nz', 'slope0-500_sma3', 'spectralFlux_sma3',
+	'F3bandwidth_sma3nz', 'F2bandwidth_sma3nz', 'F2amplitudeLogRelF0_sma3nz', 
+	'F1amplitudeLogRelF0_sma3nz', 'logRelF0-H1-A3_sma3nz', 'F3amplitudeLogRelF0_sma3nz',
+	'mfcc3_sma3', 'F1bandwidth_sma3nz', 'slope500-1500_sma3', 'mfcc4_sma3',
 ]
 class_map = {
 	0: 'Neutral',
@@ -101,7 +104,7 @@ def build_dataset(labels_csv: str):
 		df_utterances = pd.read_csv(utterance_path)
 
 		lld = pd.read_parquet(f"{DATA_ROOT}/{call_id_clean}/lld.parquet")
-		lld = lld[lld['F0semitoneFrom27.5Hz_sma3nz'] != 0]
+		# lld = lld[lld['F0semitoneFrom27.5Hz_sma3nz'] != 0]
 
 		with open(f's3_bulk_data/{call_id}.wav', 'rb') as f:
 			wv, _ = convert_buffer_to_waveform(f.read())
@@ -139,6 +142,15 @@ def build_dataset(labels_csv: str):
 				   (lld['speaker'] == row['speaker'])
 			
 			segment_data = lld[mask]
+			if len(segment_data) < 10:
+				import ipdb; ipdb.set_trace()
+			elif len(segment_data) < 100:
+				row['start_time'] = min(row['start_time'] - 0.5, df_gt['start_time'][df_gt['speaker'] == row['speaker']].min())
+				row['end_time'] = max(row['end_time'] + 0.5, df_gt['end_time'][df_gt['speaker'] == row['speaker']].max())
+				mask = (lld['mean_time'] >= row['start_time']) & \
+					   (lld['mean_time'] <= row['end_time']) & \
+					   (lld['speaker'] == row['speaker'])
+				segment_data = lld[mask]
 
 			feats = {
 				'call_id': call_id,
@@ -165,6 +177,8 @@ def build_dataset(labels_csv: str):
 				   (lld['speaker'] == u_speaker)
 			
 			segment_data = lld[mask]
+			if len(segment_data) < 100:
+				continue
 			
 			feats = {
 				'call_id': call_id,
