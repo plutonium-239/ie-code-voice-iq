@@ -112,7 +112,7 @@ def main():
         return {
             "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
             "f1": f1_metric.compute(predictions=predictions, references=labels, average="weighted")["f1"],
-            "roc_auc": roc_auc_metric.compute(predictions=predictions, references=labels, multi_class="ovr")["roc_auc"],
+            "roc_auc": roc_auc_metric.compute(prediction_scores=eval_pred.predictions, references=labels, multi_class="ovr")["roc_auc"],
         }
 
     # 4. Configure Training Arguments
