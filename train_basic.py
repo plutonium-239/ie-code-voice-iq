@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import torch
 from dataclasses import dataclass, asdict
@@ -15,7 +16,14 @@ import evaluate
 import mlflow
 import mlflow.config
 import models
+from loguru import logger
 
+logger.remove()
+logger.add(
+    sys.stderr,
+    level='INFO',
+    format="<dim>{time:YYYY-MM-DD HH:mm:ss zz} [{name}:{function}]</> <level>{level.name:.4} {message}</>",
+)
 
 @dataclass
 class VariableLengthSequenceCollator:
@@ -72,7 +80,7 @@ def main():
     mlflow.config.enable_system_metrics_logging()
     mlflow.config.set_system_metrics_sampling_interval(5)
 
-    print(f"Loading dataset {args.dataset_name}...")
+    logger.info(f"Loading dataset {args.dataset_name}")
     dataset = load_dataset(args.dataset_name, args.dataset_config, split="train") # using 10% for quick testing, remove `[:10%]` for full run
     eval_dataset = load_dataset(args.dataset_name, args.dataset_config, split="test") # adjust split name if needed
 
@@ -86,7 +94,7 @@ def main():
         batch["length"] = len(batch[args.lld_column])
         return batch
 
-    print("Processing datasets (extracting audio arrays and tokenizing text)...")
+    logger.info(f"Processing datasets with lengths {len(dataset)}, {len(eval_dataset)}")
     train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=4)
     eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4)
 
@@ -103,7 +111,7 @@ def main():
     roc_auc_metric = evaluate.load("roc_auc", "multiclass")
 
     # 1. Load Processor and Model
-    print(f"Loading processor and model from {args.model_name_or_path}...")
+    logger.info(f"Loading model {args.model_name_or_path}")
     model = models.get_model(args.model_name_or_path, num_features, num_labels)
 
     def compute_metrics(eval_pred: EvalPrediction):
@@ -135,12 +143,12 @@ def main():
         eval_dataset=eval_dataset,
     )
 
-    print("Starting training...")
+    logger.info("Starting training")
     trainer.train()
 
-    print(f"Saving final model to {training_args.output_dir}...")
+    logger.success(f"Saving final model to {training_args.output_dir}")
     trainer.save_model(training_args.output_dir)
-    print("Done!")
+    logger.success("Training completed")
     mlflow.end_run()
 
 if __name__ == "__main__":
