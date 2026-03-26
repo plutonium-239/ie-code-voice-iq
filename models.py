@@ -1,4 +1,6 @@
+from dataclasses import dataclass
 from typing import Optional
+from fsspec.core import conf
 import torch
 import torch.nn as nn
 from transformers import (
@@ -8,9 +10,33 @@ from transformers import (
     Mamba2Model,
     PatchTSTConfig,
     PatchTSTForClassification,
-    PretrainedConfig
 )
 from transformers.modeling_outputs import SequenceClassifierOutput
+
+@dataclass
+class CustomConfig:
+    """
+    Base configuration for our custom models. This is not a Hugging Face PretrainedConfig,
+
+    Args:
+        model_type (str): Identifier for the model type (default: "conv1d").
+        input_dim (int): Number of input features per time step (e.g., number of LLDs).
+        num_classes (int): Number of output classes for classification.
+    """
+    model_type: str = "conv1d"
+    input_dim: int = 128
+    num_classes: int = 2
+
+@dataclass
+class Conv1DConfig(CustomConfig):
+    """
+    Configuration for a simple 1D CNN classifier for time-series features.
+
+    Args:
+        hidden_channels (int): Number of channels in the convolutional layers.
+    """
+    hidden_channels: int = 128
+
 
 class Conv1DClassifier(nn.Module):
     """
@@ -20,38 +46,32 @@ class Conv1DClassifier(nn.Module):
     Note: Hugging Face does not provide a generic 1D CNN for arbitrary features, 
     so a custom PyTorch module is required here.
     """
-    def __init__(self, input_dim: int, num_classes: int, hidden_channels: int = 128):
+    def __init__(self, config: Conv1DConfig):
         super().__init__()
-        self.config = PretrainedConfig(
-            model_type="conv1d",
-            input_dim=input_dim,
-            num_classes=num_classes,
-            hidden_channels=hidden_channels
-        )
+        self.config = config
         
         self.conv_blocks = nn.Sequential(
             # Block 1
-            nn.Conv1d(in_channels=input_dim, out_channels=hidden_channels, kernel_size=5, padding=2),
-            nn.BatchNorm1d(hidden_channels),
+            nn.Conv1d(in_channels=config.input_dim, out_channels=config.hidden_channels, kernel_size=5, padding=2),
+            nn.BatchNorm1d(config.hidden_channels),
             nn.ReLU(),
             nn.MaxPool1d(kernel_size=2),
             
             # Block 2
-            nn.Conv1d(in_channels=hidden_channels, out_channels=hidden_channels * 2, kernel_size=3, padding=1),
-            nn.BatchNorm1d(hidden_channels * 2),
+            nn.Conv1d(in_channels=config.hidden_channels, out_channels=config.hidden_channels * 2, kernel_size=3, padding=1),
+            nn.BatchNorm1d(config.hidden_channels * 2),
             nn.ReLU(),
             nn.MaxPool1d(kernel_size=2),
             
             # Block 3
-            nn.Conv1d(in_channels=hidden_channels * 2, out_channels=hidden_channels * 2, kernel_size=3, padding=1),
-            nn.BatchNorm1d(hidden_channels * 2),
+            nn.Conv1d(in_channels=config.hidden_channels * 2, out_channels=config.hidden_channels * 2, kernel_size=3, padding=1),
+            nn.BatchNorm1d(config.hidden_channels * 2),
             nn.ReLU(),
         )
         
         # Global Average Pooling reduces (Batch, Channels, Time) -> (Batch, Channels)
         self.global_pool = nn.AdaptiveAvgPool1d(1)
-        self.classifier = nn.Linear(hidden_channels * 2, num_classes)
-        self.num_classes = num_classes
+        self.classifier = nn.Linear(config.hidden_channels * 2, config.num_classes)
         self.loss_fct = None
 
     def forward(
@@ -77,10 +97,16 @@ class Conv1DClassifier(nn.Module):
         loss = None
         if labels is not None:
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
-            loss = self.loss_fct(logits.view(-1, self.num_classes), labels.view(-1))
+            loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
             
         return SequenceClassifierOutput(logits=logits, loss=loss)
 
+@dataclass
+class MambaCustomConfig(CustomConfig):
+    hidden_size: int = 256
+    num_hidden_layers: int = 8
+    state_size: int = 16
+    expand: int = 2
 
 # TODO: add option for conv feature projector
 # TODO: add option to use Mamba2
@@ -89,20 +115,24 @@ class MambaLLDClassifier(nn.Module):
     A State Space Model (SSM) wrapper using Hugging Face's Mamba.
     
     Note: We must wrap the base MambaModel because HF's sequence classification 
-    Mamba expects discrete tokens or embeddings matching `d_model`. We need a 
-    Linear layer to project our continuous LLDs (input_dim) to Mamba's d_model.
+    Mamba expects discrete tokens or embeddings matching `hidden_size`. We need a 
+    Linear layer to project our continuous LLDs (input_dim) to Mamba's hidden_size.
     """
-    def __init__(self, input_dim: int, num_classes: int, d_model: int = 256, n_layer: int = 4):
+    def __init__(self, config: MambaCustomConfig):
         super().__init__()
-        self.config = MambaConfig(d_model=d_model, n_layer=n_layer)
-        self.num_classes = num_classes
+        self.config = MambaConfig(
+            hidden_size=config.hidden_size, 
+            num_hidden_layers=config.num_hidden_layers,
+            state_size=config.state_size,
+            expand=config.expand,
+        )
         
         # Project raw continuous LLD features to Mamba's expected hidden dimension
-        self.feature_projection = nn.Linear(input_dim, d_model)
+        self.feature_projection = nn.Linear(config.input_dim, config.hidden_size)
         
         # The base Mamba model (we pass embeds directly instead of token IDs)
         self.mamba = MambaModel(self.config)
-        self.classifier = nn.Linear(d_model, num_classes)
+        self.classifier = nn.Linear(config.hidden_size, config.num_classes)
         self.loss_fct = None
 
     def forward(self, 
@@ -111,14 +141,14 @@ class MambaLLDClassifier(nn.Module):
         attention_mask=None, 
         **kwargs
     ):
-        # 1. Project LLDs to d_model
-        embeds = self.feature_projection(input_values) # (B, L, d_model)
+        # 1. Project LLDs to hidden_size
+        embeds = self.feature_projection(input_values) # (B, L, hidden_size)
         
         # 2. Pass through Mamba
         # Note: Mamba doesn't natively use attention masks for padding in the same way 
         # Transformers do, so we mask the outputs during pooling instead.
         outputs = self.mamba(inputs_embeds=embeds)
-        hidden_states = outputs.last_hidden_state # (B, L, d_model)
+        hidden_states = outputs.last_hidden_state # (B, L, hidden_size)
         
         # 3. Mean pooling, ignoring padding tokens
         if attention_mask is not None:
@@ -135,16 +165,18 @@ class MambaLLDClassifier(nn.Module):
         loss = None
         if labels is not None:
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
-            loss = self.loss_fct(logits.view(-1, self.num_classes), labels.view(-1))
+            loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
             
         return SequenceClassifierOutput(logits=logits, loss=loss, hidden_states=outputs.hidden_states)
 
 
-def get_model(name: str, num_features: int, num_classes: int, max_seq_len: int = 1024):
+def get_model(name: str, config: CustomConfig):
     if name == "conv1d":
-        return Conv1DClassifier(input_dim=num_features, num_classes=num_classes)
+        assert isinstance(config, Conv1DConfig)
+        return Conv1DClassifier(config)
     elif name == "mamba":
-        return MambaLLDClassifier(input_dim=num_features, num_classes=num_classes)
+        assert isinstance(config, MambaCustomConfig)
+        return MambaLLDClassifier(config)
     # elif name == "patchtst":
     # IMPORTANT for Training: 
     # Hugging Face time-series models expect the data key to be `past_values` instead 

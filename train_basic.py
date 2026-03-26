@@ -11,7 +11,7 @@ from transformers import (
     TrainingArguments,
     Trainer,
 )
-from simple_parsing import ArgumentParser
+from simple_parsing import ArgumentGenerationMode, ArgumentParser, subgroups
 import evaluate
 import mlflow
 import mlflow.config
@@ -64,15 +64,17 @@ class ModelDataArguments:
     lld_column: str = "lld"
     # Name of the label column
     label_column: str = "emotion"
-
+    # extra model config (has model specific args!)
+    model_config: models.CustomConfig = subgroups({'conv1d': models.Conv1DConfig, 'mamba': models.MambaCustomConfig}, default='conv1d')
 
 def main():
-    parser = ArgumentParser()
+    parser = ArgumentParser(argument_generation_mode=ArgumentGenerationMode.NESTED)
     parser.add_arguments(ModelDataArguments, dest="x")
     parser.add_arguments(TrainingArguments, dest="train")
     allargs = parser.parse_args()
     args : ModelDataArguments = allargs.x
     training_args : TrainingArguments = allargs.train
+    model_config : models.CustomConfig = args.model_config
 
     mlflow.set_experiment('LLDs')
     # os.environ["MLFLOW_EXPERIMENT_NAME"] = 
@@ -103,6 +105,8 @@ def main():
     id2label = {str(i): name for i, name in enumerate(dataset.features[args.label_column].names)}
     label2id = {name: str(i) for i, name in enumerate(dataset.features[args.label_column].names)}
     num_features = dataset.features[args.lld_column].shape[1]
+    model_config.num_classes = num_labels
+    model_config.input_dim = num_features
 
     # 4. Setup Metrics and Collator
     data_collator = VariableLengthSequenceCollator()
@@ -112,7 +116,7 @@ def main():
 
     # 1. Load Processor and Model
     logger.info(f"Loading model {args.model_name_or_path}")
-    model = models.get_model(args.model_name_or_path, num_features, num_labels)
+    model = models.get_model(args.model_name_or_path, model_config)
 
     def compute_metrics(eval_pred: EvalPrediction):
         predictions = np.argmax(eval_pred.predictions, axis=1)
