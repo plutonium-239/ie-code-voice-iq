@@ -172,6 +172,9 @@ class MambaLLDClassifier(nn.Module):
             
         return SequenceClassifierOutput(logits=logits, loss=loss)
 
+    def gradient_checkpointing_enable(self, gradient_checkpointing_kwargs=None):
+        self.mamba.gradient_checkpointing_enable(gradient_checkpointing_kwargs)
+
 
 def get_model(name: str, config: CustomConfig):
     if name == "conv1d":
