@@ -145,8 +145,8 @@ def build_dataset(labels_csv: str):
 			if len(segment_data) < 10:
 				import ipdb; ipdb.set_trace()
 			elif len(segment_data) < 100:
-				row['start_time'] = min(row['start_time'] - 0.5, df_gt['start_time'][df_gt['speaker'] == row['speaker']].min())
-				row['end_time'] = max(row['end_time'] + 0.5, df_gt['end_time'][df_gt['speaker'] == row['speaker']].max())
+				row['start_time'] = max(row['start_time'] - 0.5, df_gt['start_time'][df_gt['speaker'] == row['speaker']].min())
+				row['end_time'] = min(row['end_time'] + 0.5, df_gt['end_time'][df_gt['speaker'] == row['speaker']].max())
 				mask = (lld['mean_time'] >= row['start_time']) & \
 					   (lld['mean_time'] <= row['end_time']) & \
 					   (lld['speaker'] == row['speaker'])
