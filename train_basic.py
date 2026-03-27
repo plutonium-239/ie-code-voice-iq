@@ -68,7 +68,7 @@ class ModelDataArguments:
     model_config: models.CustomConfig = subgroups({'conv1d': models.Conv1DConfig, 'mamba': models.MambaCustomConfig}, default='conv1d')
 
 def main():
-    parser = ArgumentParser(argument_generation_mode=ArgumentGenerationMode.NESTED)
+    parser = ArgumentParser(add_config_path_arg=True, argument_generation_mode=ArgumentGenerationMode.BOTH)
     parser.add_arguments(ModelDataArguments, dest="x")
     parser.add_arguments(TrainingArguments, dest="train")
     allargs = parser.parse_args()
