@@ -117,6 +117,7 @@ def main():
     # 1. Load Processor and Model
     logger.info(f"Loading model {args.model_name_or_path}")
     model = models.get_model(args.model_name_or_path, model_config)
+    logger.critical(f'No. of trainable parameters {sum(p.numel() for p in model.parameters() if p.requires_grad)/1e6:.2f}M')
 
     def compute_metrics(eval_pred: EvalPrediction):
         predictions = np.argmax(eval_pred.predictions, axis=1)
