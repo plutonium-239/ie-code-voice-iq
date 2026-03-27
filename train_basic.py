@@ -1,4 +1,6 @@
+from datetime import datetime
 import os
+from pathlib import Path
 import sys
 import numpy as np
 import torch
@@ -134,6 +136,7 @@ def main():
     training_args.group_by_length = True
     # training_args.gradient_checkpointing = True
     training_args.bf16 = torch.cuda.is_available()
+    training_args.output_dir = (Path(training_args.output_dir) / f"{datetime.now().strftime('%d%b%yT%H%M')}/" ).as_posix()
 
     mlflow.start_run()
     mlflow.log_params(asdict(args))

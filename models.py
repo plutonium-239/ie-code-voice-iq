@@ -134,6 +134,7 @@ class MambaLLDClassifier(nn.Module):
         
         # The base Mamba model (we pass embeds directly instead of token IDs)
         self.mamba = MambaModel(innerconfig)
+        self.mamba.embeddings = None
         self.classifier = nn.Linear(config.hidden_size, config.num_classes)
         self.loss_fct = None
 
@@ -149,7 +150,7 @@ class MambaLLDClassifier(nn.Module):
         # 2. Pass through Mamba
         # Note: Mamba doesn't natively use attention masks for padding in the same way 
         # Transformers do, so we mask the outputs during pooling instead.
-        outputs = self.mamba(inputs_embeds=embeds)
+        outputs = self.mamba(inputs_embeds=embeds, output_hidden_states=False)
         hidden_states = outputs.last_hidden_state # (B, L, hidden_size)
         
         # 3. Mean pooling, ignoring padding tokens
@@ -169,7 +170,7 @@ class MambaLLDClassifier(nn.Module):
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
             
-        return SequenceClassifierOutput(logits=logits, loss=loss, hidden_states=outputs.hidden_states)
+        return SequenceClassifierOutput(logits=logits, loss=loss)
 
 
 def get_model(name: str, config: CustomConfig):
