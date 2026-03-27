@@ -120,7 +120,8 @@ class MambaLLDClassifier(nn.Module):
     """
     def __init__(self, config: MambaCustomConfig):
         super().__init__()
-        self.config = MambaConfig(
+        self.config = config
+        innerconfig = MambaConfig(
             hidden_size=config.hidden_size, 
             num_hidden_layers=config.num_hidden_layers,
             state_size=config.state_size,
@@ -131,7 +132,7 @@ class MambaLLDClassifier(nn.Module):
         self.feature_projection = nn.Linear(config.input_dim, config.hidden_size)
         
         # The base Mamba model (we pass embeds directly instead of token IDs)
-        self.mamba = MambaModel(self.config)
+        self.mamba = MambaModel(innerconfig)
         self.classifier = nn.Linear(config.hidden_size, config.num_classes)
         self.loss_fct = None
 
