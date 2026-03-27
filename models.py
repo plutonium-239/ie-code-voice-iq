@@ -10,11 +10,12 @@ from transformers import (
     Mamba2Model,
     PatchTSTConfig,
     PatchTSTForClassification,
+    PretrainedConfig,
 )
 from transformers.modeling_outputs import SequenceClassifierOutput
 
 @dataclass
-class CustomConfig:
+class CustomConfig(PretrainedConfig):
     """
     Base configuration for our custom models. This is not a Hugging Face PretrainedConfig,
 
