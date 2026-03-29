@@ -24,7 +24,7 @@ class CustomConfig(PretrainedConfig):
         input_dim (int): Number of input features per time step (e.g., number of LLDs).
         num_classes (int): Number of output classes for classification.
     """
-    model_type: str = "conv1d"
+    model_type: str
     input_dim: int = 128
     num_classes: int = 2
 
@@ -36,6 +36,7 @@ class Conv1DConfig(CustomConfig):
     Args:
         hidden_channels (int): Number of channels in the convolutional layers.
     """
+    model_type: str = "conv1d"
     hidden_channels: int = 128
 
 
@@ -104,6 +105,7 @@ class Conv1DClassifier(nn.Module):
 
 @dataclass
 class MambaCustomConfig(CustomConfig):
+    model_type: str = "mamba"
     hidden_size: int = 256
     num_hidden_layers: int = 8
     state_size: int = 16
