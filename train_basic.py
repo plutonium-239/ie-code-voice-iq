@@ -134,7 +134,7 @@ def main():
         comet_ml.get_running_experiment().log_confusion_matrix(y_true=labels, y_predicted=predictions, labels=label_names)
 
         # probability of neutral is col 0, probability of not-neutral is sum of all other columns
-        probs_binary = np.stack([probs[:, 0], probs[:, 1:].sum(axis=-1)], axis=1)
+        probs_binary = probs[:, 1:].sum(axis=-1)
 
         return {
             "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
