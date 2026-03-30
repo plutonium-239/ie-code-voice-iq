@@ -125,7 +125,7 @@ def main():
     logger.critical(f'No. of trainable parameters {sum(p.numel() for p in model.parameters() if p.requires_grad)/1e6:.2f}M')
 
     # assumed in f1_binary
-    assert id2label["Neutral"] == 0
+    assert label2id["Neutral"] == "0"
 
     def compute_metrics(eval_pred: EvalPrediction):
         predictions = np.argmax(eval_pred.predictions, axis=1)
