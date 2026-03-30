@@ -140,9 +140,9 @@ def main():
             "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
             "f1": f1_metric.compute(predictions=predictions, references=labels, average="weighted")["f1"],
             # using average="binary" with a pos_class doesn't work for us as we only have a defined negitive class (0), all other classes are positive.
-            "f1_binary": f1_metric.compute(predictions=predictions.bool().long(), references=labels.bool().long())["f1"],
+            "f1_binary": f1_metric.compute(predictions=predictions.astype(bool).astype(int), references=labels.astype(bool).astype(int))["f1"],
             "roc_auc": roc_auc_metric.compute(prediction_scores=probs, references=labels, multi_class="ovr")["roc_auc"],
-            "roc_auc_binary": roc_auc_metric.compute(prediction_scores=probs_binary, references=labels.bool().long())["roc_auc"],
+            "roc_auc_binary": roc_auc_metric.compute(prediction_scores=probs_binary, references=labels.astype(bool).astype(int))["roc_auc"],
         }
 
     # 4. Configure Training Arguments
