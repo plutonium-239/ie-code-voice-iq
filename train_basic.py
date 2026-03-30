@@ -7,6 +7,9 @@ import torch
 from dataclasses import dataclass, asdict
 from typing import Dict, List, Union
 
+import comet_ml
+import mlflow
+import mlflow.config
 from datasets import load_dataset
 from transformers import (
     EvalPrediction,
@@ -15,8 +18,6 @@ from transformers import (
 )
 from simple_parsing import ArgumentGenerationMode, ArgumentParser, subgroups
 import evaluate
-import mlflow
-import mlflow.config
 import models
 from loguru import logger
 
@@ -83,6 +84,7 @@ def main():
     # os.environ["MLFLOW_FLATTEN_PARAMS"] = "1"
     mlflow.config.enable_system_metrics_logging()
     mlflow.config.set_system_metrics_sampling_interval(5)
+    comet_ml.login(workspace='ieai', project_name='mlflow-llds-18357e')
 
     logger.info(f"Loading dataset {args.dataset_name}")
     dataset = load_dataset(args.dataset_name, args.dataset_config, split="train") # using 10% for quick testing, remove `[:10%]` for full run
@@ -106,6 +108,7 @@ def main():
     num_labels = dataset.features[args.label_column].num_classes
     id2label = {str(i): name for i, name in enumerate(dataset.features[args.label_column].names)}
     label2id = {name: str(i) for i, name in enumerate(dataset.features[args.label_column].names)}
+    label_names = dataset.features[args.label_column].names
     num_features = dataset.features[args.lld_column].shape[1]
     model_config.num_classes = num_labels
     model_config.input_dim = num_features
@@ -121,15 +124,25 @@ def main():
     model = models.get_model(args.model_name_or_path, model_config)
     logger.critical(f'No. of trainable parameters {sum(p.numel() for p in model.parameters() if p.requires_grad)/1e6:.2f}M')
 
+    # assumed in f1_binary
+    assert id2label["Neutral"] == 0
+
     def compute_metrics(eval_pred: EvalPrediction):
         predictions = np.argmax(eval_pred.predictions, axis=1)
         labels = eval_pred.label_ids
         probs = torch.softmax(torch.from_numpy(eval_pred.predictions), dim=1).numpy()
+        comet_ml.get_running_experiment().log_confusion_matrix(y_true=labels, y_predicted=predictions, labels=label_names)
+
+        # probability of neutral is col 0, probability of not-neutral is sum of all other columns
+        probs_binary = torch.stack([probs[:, 0], probs[:, 1:].sum(dim=-1)], dim=1)
 
         return {
             "accuracy": accuracy_metric.compute(predictions=predictions, references=labels)["accuracy"],
             "f1": f1_metric.compute(predictions=predictions, references=labels, average="weighted")["f1"],
+            # using average="binary" with a pos_class doesn't work for us as we only have a defined negitive class (0), all other classes are positive.
+            "f1_binary": f1_metric.compute(predictions=predictions.bool().long(), references=labels.bool().long())["f1"],
             "roc_auc": roc_auc_metric.compute(prediction_scores=probs, references=labels, multi_class="ovr")["roc_auc"],
+            "roc_auc_binary": roc_auc_metric.compute(prediction_scores=probs_binary, references=labels.bool().long())["roc_auc"],
         }
 
     # 4. Configure Training Arguments

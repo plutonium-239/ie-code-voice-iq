@@ -110,6 +110,7 @@ class MambaCustomConfig(CustomConfig):
     num_hidden_layers: int = 8
     state_size: int = 16
     expand: int = 2
+    bidirectional: bool = False
 
 # TODO: add option for conv feature projector
 # TODO: add option to use Mamba2
@@ -131,13 +132,19 @@ class MambaLLDClassifier(nn.Module):
             expand=config.expand,
         )
         
-        # Project raw continuous LLD features to Mamba's expected hidden dimension
         self.feature_projection = nn.Linear(config.input_dim, config.hidden_size)
         
-        # The base Mamba model (we pass embeds directly instead of token IDs)
         self.mamba = MambaModel(innerconfig)
         self.mamba.embeddings = None
-        self.classifier = nn.Linear(config.hidden_size, config.num_classes)
+        if config.bidirectional:
+            # use a separate mamba model for the reverse direction
+            self.mamba_rev = MambaModel(innerconfig) 
+            classifier_in = config.hidden_size * 2 
+        else:
+            self.mamba_rev = None
+            classifier_in = config.hidden_size
+
+        self.classifier = nn.Linear(classifier_in, config.num_classes)
         self.loss_fct = None
 
     def forward(self, 
@@ -146,16 +153,23 @@ class MambaLLDClassifier(nn.Module):
         attention_mask=None, 
         **kwargs
     ):
-        # 1. Project LLDs to hidden_size
         embeds = self.feature_projection(input_values) # (B, L, hidden_size)
         
-        # 2. Pass through Mamba
         # Note: Mamba doesn't natively use attention masks for padding in the same way 
         # Transformers do, so we mask the outputs during pooling instead.
-        outputs = self.mamba(inputs_embeds=embeds, output_hidden_states=False)
-        hidden_states = outputs.last_hidden_state # (B, L, hidden_size)
+        out_fwd = self.mamba(inputs_embeds=embeds, output_hidden_states=False).last_hidden_state
+
+        if self.config.bidirectional:
+            # Flip: (B, L, H) reversed on L
+            embeds_rev = torch.flip(embeds, dims=[1])
+            out_rev = self.mamba_rev(inputs_embeds=embeds_rev).last_hidden_state
+            out_rev = torch.flip(out_rev, dims=[1])
+
+            # Concatenate features: (B, L, H*2)
+            hidden_states = torch.cat([out_fwd, out_rev], dim=-1)
+        else:
+            hidden_states = out_fwd
         
-        # 3. Mean pooling, ignoring padding tokens
         if attention_mask is not None:
             mask_expanded = attention_mask.unsqueeze(-1).expand(hidden_states.size()).float()
             sum_hidden = torch.sum(hidden_states * mask_expanded, dim=1)
@@ -164,7 +178,6 @@ class MambaLLDClassifier(nn.Module):
         else:
             pooled = hidden_states.mean(dim=1)
             
-        # 4. Classify
         logits = self.classifier(pooled)
         
         loss = None
