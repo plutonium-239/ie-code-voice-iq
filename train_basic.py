@@ -93,14 +93,14 @@ def main():
     eval_dataset = load_dataset(args.dataset_name, args.dataset_config, split="test") # adjust split name if needed
 
     # 3. Prepare Dataset
-    def prepare_dataset(batch):
-        # The 'lld' column is an Array2D (list of lists)
-        # We pass it directly. The collator will convert it to a Tensor and pad it.
-        batch["input_values"] = batch[args.lld_column]
-        batch["labels"] = batch[args.label_column]
+    def prepare_dataset(sample, mean, std):
+        # collator is responsible for padding (called automatically by trainer)
+        # also normalize here
+        sample["input_values"] = (sample[args.lld_column] - mean)/std
+        sample["labels"] = sample[args.label_column]
         # length needs to be added if we want to use training_args.group_by_length (which reduces compute wasted on padding)
-        batch["length"] = len(batch[args.lld_column])
-        return batch
+        sample["length"] = len(sample[args.lld_column])
+        return sample
 
     logger.info(f"Processing datasets with lengths {len(dataset)}, {len(eval_dataset)}")
 
@@ -117,15 +117,12 @@ def main():
     eval_dataset.set_format('torch')
 
     # normalize each column over all samples
-    all_values = torch.cat([*dataset[args.lld_column]]) # [S1+S2+...+Sn, 26]
-    mean = all_values.mean(dim=0)
-    std = all_values.std(dim=0) + 1e-9
-    dataset = dataset.map(lambda x: {args.lld_column: (x[args.lld_column] - mean) / std}, num_proc=4)
-    eval_dataset = eval_dataset.map(lambda x: {args.lld_column: (x[args.lld_column] - mean) / std}, num_proc=4)
+    all_values = np.concatenate([*dataset[args.lld_column]]) # [S1+S2+...+Sn, 26]
+    mean = all_values.mean(axis=0)
+    std = all_values.std(axis=0) + 1e-9
 
-    train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=4)
-    eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4)
-
+    train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=8, fn_kwargs={'mean': mean, 'std': std})
+    eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=8, fn_kwargs={'mean': mean, 'std': std})
 
     # 4. Setup Metrics and Collator
     data_collator = VariableLengthSequenceCollator()
