@@ -17,6 +17,7 @@ from simple_parsing import ArgumentGenerationMode, ArgumentParser, subgroups
 from transformers import (
     EvalPrediction,
     Trainer,
+    TrainerCallback,
     TrainingArguments,
 )
 
@@ -26,7 +27,7 @@ logger.remove()
 logger.add(
     sys.stderr,
     level='INFO',
-    format="<dim>{time:YYYY-MM-DD HH:mm:ss zz} [{name}:{function}]</> <level>{level.name:.4} {message}</>",
+    format="<dim>{time:YYYY-MM-DD HH:mm:ss zz} [{function}]</> <level>{level.name:.4} {message}</>",
 )
 
 @dataclass
@@ -35,9 +36,9 @@ class VariableLengthSequenceCollator:
     A simple collator that pads variable-length sequences (both 1D raw audio and 2D LLDs)
     to the maximum length in the batch.
     """
-    def __call__(self, features: List[Dict[str, Union[List[float], torch.Tensor, int]]]) -> Dict[str, torch.Tensor]:
+    def __call__(self, features: List[Dict[str, Union[torch.Tensor, int]]]) -> Dict[str, torch.Tensor]:
         # Extract inputs and labels
-        input_values = [torch.tensor(feature["input_values"], dtype=torch.float32) for feature in features]
+        input_values = [feature["input_values"].float() for feature in features]
         labels = [feature["labels"] for feature in features]
 
         # Pad sequences to max length in this batch
@@ -115,6 +116,13 @@ def main():
     dataset.set_format('torch')
     eval_dataset.set_format('torch')
 
+    # normalize each column over all samples
+    all_values = torch.cat([*dataset[args.lld_column]]) # [S1+S2+...+Sn, 26]
+    mean = all_values.mean(dim=0)
+    std = all_values.std(dim=0) + 1e-9
+    dataset = dataset.map(lambda x: {args.lld_column: (x[args.lld_column] - mean) / std}, num_proc=4)
+    eval_dataset = eval_dataset.map(lambda x: {args.lld_column: (x[args.lld_column] - mean) / std}, num_proc=4)
+
     train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=4)
     eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4)
 
@@ -168,6 +176,7 @@ def main():
         compute_metrics=compute_metrics,
         train_dataset=train_dataset,
         eval_dataset=eval_dataset,
+        callbacks=[PrinterCallback()]
     )
 
     logger.info("Starting training")
@@ -177,6 +186,14 @@ def main():
     trainer.save_model(training_args.output_dir)
     logger.success("Training completed")
     mlflow.end_run()
+
+class PrinterCallback(TrainerCallback):
+    def on_epoch_end(self, args, state, control, logs=None, **kwargs):
+        logger.info(
+            f"Max Allocated: {torch.cuda.max_memory_allocated() / 1e9:.2f} GB"
+            f" | Allocated: {torch.cuda.memory_allocated() / 1e9:.2f} GB"
+            f" | Reserved: {torch.cuda.memory_reserved() / 1e9:.2f} GB"
+        )
 
 if __name__ == "__main__":
     main()
