@@ -113,13 +113,16 @@ def main():
     model_config.num_classes = num_labels
     model_config.input_dim = num_features
 
-    dataset.set_format('torch')
-    eval_dataset.set_format('torch')
+    dataset.set_format('numpy')
+    eval_dataset.set_format('numpy')
 
     # normalize each column over all samples
     all_values = np.concatenate([*dataset[args.lld_column]]) # [S1+S2+...+Sn, 26]
     mean = all_values.mean(axis=0)
     std = all_values.std(axis=0) + 1e-9
+
+    dataset.set_format('torch')
+    eval_dataset.set_format('torch')
 
     train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=8, fn_kwargs={'mean': mean, 'std': std})
     eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=8, fn_kwargs={'mean': mean, 'std': std})
