@@ -144,6 +144,7 @@ class MambaLLDClassifier(nn.Module):
             self.mamba_rev = None
             classifier_in = config.hidden_size
 
+        self.final_norm = nn.LayerNorm(classifier_in)
         self.classifier = nn.Linear(classifier_in, config.num_classes)
         self.loss_fct = None
 
@@ -177,9 +178,10 @@ class MambaLLDClassifier(nn.Module):
             pooled = sum_hidden / sum_mask
         else:
             pooled = hidden_states.mean(dim=1)
-            
+
+        pooled = self.final_norm(pooled)
         logits = self.classifier(pooled)
-        
+
         loss = None
         if labels is not None:
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
@@ -189,6 +191,8 @@ class MambaLLDClassifier(nn.Module):
 
     def gradient_checkpointing_enable(self, gradient_checkpointing_kwargs=None):
         self.mamba.gradient_checkpointing_enable(gradient_checkpointing_kwargs)
+        if self.config.bidirectional:
+            self.mamba_rev.gradient_checkpointing_enable(gradient_checkpointing_kwargs)
 
 
 def get_model(name: str, config: CustomConfig):
