@@ -1,25 +1,26 @@
-from datetime import datetime
 import os
-from pathlib import Path
 import sys
-import numpy as np
-import torch
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
 from typing import Dict, List, Union
 
 import comet_ml
+import evaluate
 import mlflow
 import mlflow.config
+import numpy as np
+import torch
 from datasets import load_dataset
+from loguru import logger
+from simple_parsing import ArgumentGenerationMode, ArgumentParser, subgroups
 from transformers import (
     EvalPrediction,
-    TrainingArguments,
     Trainer,
+    TrainingArguments,
 )
-from simple_parsing import ArgumentGenerationMode, ArgumentParser, subgroups
-import evaluate
+
 import models
-from loguru import logger
 
 logger.remove()
 logger.add(
@@ -84,7 +85,7 @@ def main():
     # os.environ["MLFLOW_FLATTEN_PARAMS"] = "1"
     mlflow.config.enable_system_metrics_logging()
     mlflow.config.set_system_metrics_sampling_interval(5)
-    comet_ml.login(workspace='ieai', project_name='mlflow-llds-18357e')
+    comet_ml.login(workspace='ieai', project_name='LLDs')
 
     logger.info(f"Loading dataset {args.dataset_name}")
     dataset = load_dataset(args.dataset_name, args.dataset_config, split="train") # using 10% for quick testing, remove `[:10%]` for full run
@@ -101,8 +102,6 @@ def main():
         return batch
 
     logger.info(f"Processing datasets with lengths {len(dataset)}, {len(eval_dataset)}")
-    train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=4)
-    eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4)
 
     # Extract number of labels from the dataset features
     num_labels = dataset.features[args.label_column].num_classes
@@ -112,6 +111,13 @@ def main():
     num_features = dataset.features[args.lld_column].shape[1]
     model_config.num_classes = num_labels
     model_config.input_dim = num_features
+
+    dataset.set_format('torch')
+    eval_dataset.set_format('torch')
+
+    train_dataset = dataset.map(prepare_dataset, remove_columns=dataset.column_names, num_proc=4)
+    eval_dataset = eval_dataset.map(prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4)
+
 
     # 4. Setup Metrics and Collator
     data_collator = VariableLengthSequenceCollator()
