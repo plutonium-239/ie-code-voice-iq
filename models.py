@@ -69,9 +69,10 @@ class ConvStem(nn.Module):
         self.mask_reducer = nn.MaxPool1d(kernel_size=3, stride=stride, padding=1)
 
     def forward(self, x, attention_mask=None):
-        # x shape: (B, L, input_dim)
+        # x shape: (batch_size, seq_len, input_dim)
+        # PyTorch Conv1d expects: (batch_size, channels, seq_len)
         x = x.transpose(1, 2)
-        # convs need temporal dimension at end
+        
         x = self.layers(x)
         # (B, hidden_channels, L/stride)
         if attention_mask:
@@ -102,15 +103,11 @@ class Conv1DClassifier(nn.Module):
 
     def forward(
         self, 
-        input_values: torch.FloatTensor, 
+        x: torch.FloatTensor, 
         labels: Optional[torch.LongTensor]=None,
         attention_mask=None, 
         **kwargs
-    ):
-        # input_values shape: (batch_size, seq_len, input_dim)
-        # PyTorch Conv1d expects: (batch_size, channels, seq_len)
-        x = input_values.transpose(1, 2)
-        
+    ):        
         # Apply mask if provided (zero out padded time steps)
         if attention_mask is not None:
             mask = attention_mask.unsqueeze(1).float() # (batch_size, 1, seq_len)
