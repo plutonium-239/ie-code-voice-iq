@@ -116,7 +116,7 @@ class Conv1DClassifier(nn.Module):
             x = x * mask
 
         features, _ = self.conv_blocks(x)
-        pooled = self.global_pool(features).squeeze(-1) # (batch_size, hidden_channels * 2)
+        pooled = self.global_pool(features.transpose(1, 2)).squeeze(-1) # (batch_size, hidden_channels)
         logits = self.classifier(pooled)
 
         loss = None
