@@ -57,14 +57,14 @@ class ConvStem(nn.Module):
             # depthwise conv; stride divides sequence length
             nn.Conv1d(hidden_channels, hidden_channels, kernel_size=3, stride=stride, padding=1, groups=hidden_channels),
             nn.BatchNorm1d(hidden_channels),
-            act_cls(),
         )
         # more hidden layers
-        self.layers += [(
-            nn.Conv1d(hidden_channels, hidden_channels, kernel_size=1),
-            nn.BatchNorm1d(hidden_channels),
-            act_cls(),
-        ) for _ in range(num_hidden_layers)]
+        for _ in range(num_hidden_layers):
+            self.layers += nn.Sequential(
+                act_cls(),
+                nn.Conv1d(hidden_channels, hidden_channels, kernel_size=1),
+                nn.BatchNorm1d(hidden_channels),
+            )
 
         self.mask_reducer = nn.MaxPool1d(kernel_size=3, stride=stride, padding=1)
 
