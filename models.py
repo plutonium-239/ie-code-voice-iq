@@ -1,6 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional
-from fsspec.core import conf
+from typing import Literal, Optional
 import torch
 import torch.nn as nn
 from transformers import (
@@ -31,49 +30,74 @@ class CustomConfig(PretrainedConfig):
 @dataclass
 class Conv1DConfig(CustomConfig):
     """
-    Configuration for a simple 1D CNN classifier for time-series features.
+    Configuration for Conv1DClassifier.
 
     Args:
         hidden_channels (int): Number of channels in the convolutional layers.
+        num_hidden_layers (int): Number of additional hidden layers after the initial conv block.
+        activation (str): Activation function to use ('relu' or 'silu').
+        pooling (str): Pooling method to use ('mean' or 'max').
     """
     model_type: str = "conv1d"
     hidden_channels: int = 128
+    num_hidden_layers: int = 3
+    activation: Literal['relu', 'silu'] = 'relu'
+    pooling: Literal['mean', 'max'] = 'mean'
 
+class ConvStem(nn.Module):
+    def __init__(self, input_dim, hidden_channels, num_hidden_layers=1, stride=2, activation='relu'):
+        super().__init__()
+        act_cls = nn.SiLU if activation == 'silu' else nn.ReLU
+        self.layers = nn.Sequential(
+            # pointwise conv
+            nn.Conv1d(input_dim, hidden_channels, kernel_size=1),
+            nn.BatchNorm1d(hidden_channels),
+            act_cls(),
+
+            # depthwise conv; stride divides sequence length
+            nn.Conv1d(hidden_channels, hidden_channels, kernel_size=3, stride=stride, padding=1, groups=hidden_channels),
+            nn.BatchNorm1d(hidden_channels),
+            act_cls(),
+        )
+        # more hidden layers
+        self.layers += [(
+            nn.Conv1d(hidden_channels, hidden_channels, kernel_size=1),
+            nn.BatchNorm1d(hidden_channels),
+            act_cls(),
+        ) for _ in range(num_hidden_layers)]
+
+        self.mask_reducer = nn.MaxPool1d(kernel_size=3, stride=stride, padding=1)
+
+    def forward(self, x, attention_mask=None):
+        # x shape: (B, L, input_dim)
+        x = x.transpose(1, 2)
+        # convs need temporal dimension at end
+        x = self.layers(x)
+        # (B, hidden_channels, L/stride)
+        if attention_mask:
+            # (B, L) -> (B, L/stride)
+            attention_mask = self.mask_reducer(attention_mask.unsqueeze(1).float()).squeeze(1).long()
+        return x.transpose(1, 2), attention_mask # mamba needs sequence dimension 2nd
 
 class Conv1DClassifier(nn.Module):
     """
-    A lightweight 1D Convolutional Neural Network designed for time-series features.
-    Excellent at finding local temporal patterns (like formants or prosody changes).
-    
-    Note: Hugging Face does not provide a generic 1D CNN for arbitrary features, 
-    so a custom PyTorch module is required here.
+    A lightweight 1D CNN designed for time-series features.
     """
     def __init__(self, config: Conv1DConfig):
         super().__init__()
         self.config = config
         
-        self.conv_blocks = nn.Sequential(
-            # Block 1
-            nn.Conv1d(in_channels=config.input_dim, out_channels=config.hidden_channels, kernel_size=5, padding=2),
-            nn.BatchNorm1d(config.hidden_channels),
-            nn.ReLU(),
-            nn.MaxPool1d(kernel_size=2),
-            
-            # Block 2
-            nn.Conv1d(in_channels=config.hidden_channels, out_channels=config.hidden_channels * 2, kernel_size=3, padding=1),
-            nn.BatchNorm1d(config.hidden_channels * 2),
-            nn.ReLU(),
-            nn.MaxPool1d(kernel_size=2),
-            
-            # Block 3
-            nn.Conv1d(in_channels=config.hidden_channels * 2, out_channels=config.hidden_channels * 2, kernel_size=3, padding=1),
-            nn.BatchNorm1d(config.hidden_channels * 2),
-            nn.ReLU(),
+        self.conv_blocks = ConvStem(
+            input_dim=config.input_dim,
+            hidden_channels=config.hidden_channels,
+            num_hidden_layers=config.num_hidden_layers,
+            stride=2,
+            activation=config.activation,
         )
         
-        # Global Average Pooling reduces (Batch, Channels, Time) -> (Batch, Channels)
-        self.global_pool = nn.AdaptiveAvgPool1d(1)
-        self.classifier = nn.Linear(config.hidden_channels * 2, config.num_classes)
+        # Over time dimension
+        self.global_pool = nn.AdaptiveAvgPool1d(1) if config.pooling == 'mean' else nn.AdaptiveMaxPool1d(1)
+        self.classifier = nn.Linear(config.hidden_channels, config.num_classes)
         self.loss_fct = None
 
     def forward(
@@ -111,8 +135,9 @@ class MambaCustomConfig(CustomConfig):
     state_size: int = 16
     expand: int = 2
     bidirectional: bool = False
+    feature_projector: Literal['conv', 'linear'] = 'linear'
+    mamba_version: Literal['mamba', 'mamba2'] = 'mamba2'
 
-# TODO: add option for conv feature projector
 # TODO: add option to use Mamba2
 class MambaLLDClassifier(nn.Module):
     """
@@ -125,20 +150,35 @@ class MambaLLDClassifier(nn.Module):
     def __init__(self, config: MambaCustomConfig):
         super().__init__()
         self.config = config
-        innerconfig = MambaConfig(
-            hidden_size=config.hidden_size, 
-            num_hidden_layers=config.num_hidden_layers,
-            state_size=config.state_size,
-            expand=config.expand,
-        )
+        if config.mamba_version == 'mamba2':
+            innerconfig = Mamba2Config(
+                hidden_size=config.hidden_size, 
+                num_hidden_layers=config.num_hidden_layers,
+                state_size=config.state_size,
+                expand=config.expand,
+            )
+            self.mamba = Mamba2Model(innerconfig)
+        else:
+            innerconfig = MambaConfig(
+                hidden_size=config.hidden_size, 
+                num_hidden_layers=config.num_hidden_layers,
+                state_size=config.state_size,
+                expand=config.expand,
+            )
+            self.mamba = MambaModel(innerconfig)
         
-        self.feature_projection = nn.Linear(config.input_dim, config.hidden_size)
+        if config.feature_projector == 'conv':
+            self.feature_projection = ConvStem(config.input_dim, config.hidden_size, activation='silu')
+        elif config.feature_projector == 'linear':
+            self.feature_projection = nn.Linear(config.input_dim, config.hidden_size)
         
-        self.mamba = MambaModel(innerconfig)
         self.mamba.embeddings = None
         if config.bidirectional:
             # use a separate mamba model for the reverse direction
-            self.mamba_rev = MambaModel(innerconfig) 
+            if config.mamba_version == 'mamba2':
+                self.mamba_rev = Mamba2Model(innerconfig) 
+            else:
+                self.mamba_rev = MambaModel(innerconfig) 
             classifier_in = config.hidden_size * 2 
         else:
             self.mamba_rev = None
@@ -154,23 +194,24 @@ class MambaLLDClassifier(nn.Module):
         attention_mask=None, 
         **kwargs
     ):
-        embeds = self.feature_projection(input_values) # (B, L, hidden_size)
-        
-        # Note: Mamba doesn't natively use attention masks for padding in the same way 
-        # Transformers do, so we mask the outputs during pooling instead.
+        # (B, L, input_dim)
+        embeds, attention_mask = self.feature_projection(input_values, attention_mask=attention_mask)
+        # (B, l=L/(n), hidden_size)
+
         out_fwd = self.mamba(inputs_embeds=embeds, output_hidden_states=False).last_hidden_state
 
         if self.config.bidirectional:
-            # Flip: (B, L, H) reversed on L
+            # (B, l, H) reversed on l
             embeds_rev = torch.flip(embeds, dims=[1])
             out_rev = self.mamba_rev(inputs_embeds=embeds_rev).last_hidden_state
             out_rev = torch.flip(out_rev, dims=[1])
 
-            # Concatenate features: (B, L, H*2)
             hidden_states = torch.cat([out_fwd, out_rev], dim=-1)
+            # (B, l, H*2)
         else:
             hidden_states = out_fwd
-        
+
+        # mamba doesn't natively use attention masks for padding in the same way transformers do, so we mask the outputs during pooling ourselves
         if attention_mask is not None:
             mask_expanded = attention_mask.unsqueeze(-1).expand(hidden_states.size()).float()
             sum_hidden = torch.sum(hidden_states * mask_expanded, dim=1)
