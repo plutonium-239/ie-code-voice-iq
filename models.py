@@ -107,15 +107,15 @@ class Conv1DClassifier(nn.Module):
         labels: Optional[torch.LongTensor]=None,
         attention_mask=None, 
         **kwargs
-    ):        
+    ):
         # x shape: (batch_size, seq_len, input_dim)
         x = input_values
         # Apply mask if provided (zero out padded time steps)
         if attention_mask is not None:
             mask = attention_mask.unsqueeze(2).float() # (batch_size, seq_len, 1)
             x = x * mask
-            
-        features = self.conv_blocks(x)
+
+        features, _ = self.conv_blocks(x)
         pooled = self.global_pool(features).squeeze(-1) # (batch_size, hidden_channels * 2)
         logits = self.classifier(pooled)
 
@@ -123,7 +123,7 @@ class Conv1DClassifier(nn.Module):
         if labels is not None:
             self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
-            
+
         return SequenceClassifierOutput(logits=logits, loss=loss)
 
 @dataclass
