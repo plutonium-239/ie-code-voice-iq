@@ -108,10 +108,11 @@ class Conv1DClassifier(nn.Module):
         attention_mask=None, 
         **kwargs
     ):        
+        # x shape: (batch_size, seq_len, input_dim)
         x = input_values
         # Apply mask if provided (zero out padded time steps)
         if attention_mask is not None:
-            mask = attention_mask.unsqueeze(1).float() # (batch_size, 1, seq_len)
+            mask = attention_mask.unsqueeze(2).float() # (batch_size, seq_len, 1)
             x = x * mask
             
         features = self.conv_blocks(x)
