@@ -96,7 +96,7 @@ def main():
     def prepare_dataset(sample, mean, std):
         # collator is responsible for padding (called automatically by trainer)
         # also normalize here
-        sample["input_values"] = (sample[args.lld_column] - mean)/std
+        sample["input_values"] = (np.asarray(sample[args.lld_column]) - mean)/std
         sample["labels"] = sample[args.label_column]
         # length needs to be added if we want to use training_args.group_by_length (which reduces compute wasted on padding)
         sample["length"] = len(sample[args.lld_column])
