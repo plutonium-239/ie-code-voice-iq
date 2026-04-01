@@ -103,11 +103,12 @@ class Conv1DClassifier(nn.Module):
 
     def forward(
         self, 
-        x: torch.FloatTensor, 
+        input_values: torch.FloatTensor, 
         labels: Optional[torch.LongTensor]=None,
         attention_mask=None, 
         **kwargs
     ):        
+        x = input_values
         # Apply mask if provided (zero out padded time steps)
         if attention_mask is not None:
             mask = attention_mask.unsqueeze(1).float() # (batch_size, 1, seq_len)
