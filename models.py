@@ -136,6 +136,10 @@ class MambaCustomConfig(CustomConfig):
     bidirectional: bool = False
     feature_projector: Literal['conv', 'linear'] = 'linear'
     mamba_version: Literal['mamba', 'mamba2'] = 'mamba2'
+    # only for mamba2
+    num_heads: int = 32
+    # only for mamba2
+    head_dim: int = 32
 
 # TODO: add option to use Mamba2
 class MambaLLDClassifier(nn.Module):
@@ -155,6 +159,8 @@ class MambaLLDClassifier(nn.Module):
                 num_hidden_layers=config.num_hidden_layers,
                 state_size=config.state_size,
                 expand=config.expand,
+                num_heads=config.num_heads,
+                head_dim=config.head_dim,
             )
             self.mamba = Mamba2Model(innerconfig)
         else:
