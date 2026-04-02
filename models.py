@@ -75,7 +75,7 @@ class ConvStem(nn.Module):
         
         x = self.layers(x)
         # (B, hidden_channels, L/stride)
-        if attention_mask:
+        if attention_mask is not None:
             # (B, L) -> (B, L/stride)
             attention_mask = self.mask_reducer(attention_mask.unsqueeze(1).float()).squeeze(1).long()
         return x.transpose(1, 2), attention_mask # mamba needs sequence dimension 2nd
