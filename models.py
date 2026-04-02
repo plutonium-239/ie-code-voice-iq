@@ -200,7 +200,10 @@ class MambaLLDClassifier(nn.Module):
         **kwargs
     ):
         # (B, L, input_dim)
-        embeds, attention_mask = self.feature_projection(input_values, attention_mask=attention_mask)
+        if self.config.feature_projector == 'conv':
+            embeds, attention_mask = self.feature_projection(input_values, attention_mask=attention_mask)
+        else:
+            embeds = self.feature_projection(input_values)
         # (B, l=L/(n), hidden_size)
 
         out_fwd = self.mamba(inputs_embeds=embeds, output_hidden_states=False).last_hidden_state
