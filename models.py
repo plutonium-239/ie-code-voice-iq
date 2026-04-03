@@ -40,17 +40,41 @@ class Conv1DConfig(CustomConfig):
         num_hidden_layers (int): Number of additional hidden layers after the initial conv block.
         activation (str): Activation function to use ('relu' or 'silu').
         pooling (str): Pooling method to use ('mean' or 'max').
+        dropout (float): Dropout rate to apply after convolutional layers and before the classifier.
     """
     model_type: str = "conv1d"
     hidden_channels: int = 128
     num_hidden_layers: int = 3
     activation: Literal['relu', 'silu'] = 'relu'
     pooling: Literal['mean', 'max'] = 'mean'
+    dropout = 0.1
 
-class ConvStem(nn.Module):
-    def __init__(self, input_dim, hidden_channels, num_hidden_layers=1, stride=2, activation='relu'):
+class ResidualBlock1D(nn.Module):
+    def __init__(self, channels: int, activation: str = 'relu', dropout: float = 0.1):
         super().__init__()
         act_cls = nn.SiLU if activation == 'silu' else nn.ReLU
+        
+        self.block = nn.Sequential(
+            act_cls(),
+            # depthwise conv to mix temporal information
+            nn.Conv1d(channels, channels, kernel_size=3, stride=1, padding=1, groups=channels),
+            nn.BatchNorm1d(channels),
+            act_cls(),
+            # pointwise conv to mix channel information
+            nn.Conv1d(channels, channels, kernel_size=1),
+            nn.BatchNorm1d(channels),
+            nn.Dropout1d(p=dropout)
+        )
+
+    def forward(self, x):
+        return x + self.block(x)
+
+class ConvStem(nn.Module):
+    def __init__(self, input_dim: int, hidden_channels: int, num_hidden_layers: int=1, stride: int=2, activation: str='relu', dropout:float=0.1):
+        super().__init__()
+        act_cls = nn.SiLU if activation == 'silu' else nn.ReLU
+
+        # initial downsampling
         self.layers = nn.Sequential(
             # pointwise conv
             nn.Conv1d(input_dim, hidden_channels, kernel_size=1),
@@ -62,24 +86,24 @@ class ConvStem(nn.Module):
             nn.BatchNorm1d(hidden_channels),
         )
         # more hidden layers
-        for _ in range(num_hidden_layers):
-            self.layers += nn.Sequential(
-                act_cls(),
-                nn.Conv1d(hidden_channels, hidden_channels, kernel_size=1),
-                nn.BatchNorm1d(hidden_channels),
-            )
+        self.res_blocks = nn.ModuleList([
+            ResidualBlock1D(channels=hidden_channels, activation=activation, dropout=dropout)
+            for _ in range(num_hidden_layers)
+        ])
 
         self.mask_reducer = nn.MaxPool1d(kernel_size=3, stride=stride, padding=1)
 
     def forward(self, x, attention_mask=None):
+        """It is the caller's responsibility to apply the attention/padding mask, we just transform it to match the output's shape"""
         # x shape: (batch_size, seq_len, input_dim)
         # PyTorch Conv1d expects: (batch_size, channels, seq_len)
         x = x.transpose(1, 2)
         
-        x = self.layers(x)
+        for block in self.res_blocks:
+            x = block(x)
         # (B, hidden_channels, L/stride)
         if attention_mask is not None:
-            # (B, L) -> (B, L/stride)
+            # (B, L) -> (B, 1, L) -> (B, 1, L/stride) -> (B, L/stride)
             attention_mask = self.mask_reducer(attention_mask.unsqueeze(1).float()).squeeze(1).long()
         return x.transpose(1, 2), attention_mask # mamba needs sequence dimension 2nd
 
@@ -97,11 +121,15 @@ class Conv1DClassifier(nn.Module):
             num_hidden_layers=config.num_hidden_layers,
             stride=2,
             activation=config.activation,
+            dropout=config.dropout
         )
         
         # Over time dimension
         self.global_pool = nn.AdaptiveAvgPool1d(1) if config.pooling == 'mean' else nn.AdaptiveMaxPool1d(1)
-        self.classifier = nn.Linear(config.hidden_channels, config.num_classes)
+        self.classifier = nn.Sequential(
+            nn.Linear(config.hidden_channels, config.num_classes),
+            nn.Dropout(p=config.dropout),
+        )
         self.loss_fct = None
 
     def forward(
@@ -113,13 +141,13 @@ class Conv1DClassifier(nn.Module):
     ):
         # x shape: (batch_size, seq_len, input_dim)
         x = input_values
-        # Apply mask if provided (zero out padded time steps)
-        if attention_mask is not None:
-            mask = attention_mask.unsqueeze(2).float() # (batch_size, seq_len, 1)
-            x = x * mask
 
-        features, _ = self.conv_blocks(x)
-        pooled = self.global_pool(features.transpose(1, 2)).squeeze(-1) # (batch_size, hidden_channels)
+        features, mask = self.conv_blocks(x, attention_mask=attention_mask)
+        # apply mask if provided (zero out padded time steps to not affect pooling and classifier)
+        if mask is not None:
+            features = features * mask.unsqueeze(2)
+        pooled = self.global_pool(features.transpose(1, 2)).squeeze(-1) 
+        # (batch_size, hidden_channels)
         logits = self.classifier(pooled)
 
         loss = None
@@ -129,7 +157,6 @@ class Conv1DClassifier(nn.Module):
                     self.config._loss_scaling = self.config._loss_scaling.to(labels.device)
                 self.loss_fct = nn.CrossEntropyLoss(weight=self.config._loss_scaling)
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
-
         return SequenceClassifierOutput(logits=logits, loss=loss)
 
 @dataclass
