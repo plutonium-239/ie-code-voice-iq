@@ -185,7 +185,7 @@ def main(args):
     logger.info("Starting HF Trainer Hyperparameter Search...")
 
     def compute_objective(metrics: dict[str, float]) -> float:
-        return metrics['mcc']
+        return metrics['eval_mcc']
     
     # We pass Optuna-specific study configs directly as kwargs
     best_run = trainer.hyperparameter_search(
