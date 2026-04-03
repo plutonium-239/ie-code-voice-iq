@@ -124,7 +124,10 @@ class Conv1DClassifier(nn.Module):
 
         loss = None
         if labels is not None:
-            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss(weight=self.config._loss_scaling)
+            if self.loss_fct is None:
+                if self.config._loss_scaling is not None:
+                    self.config._loss_scaling = self.config._loss_scaling.to(labels.device)
+                self.loss_fct = nn.CrossEntropyLoss(weight=self.config._loss_scaling)
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
 
         return SequenceClassifierOutput(logits=logits, loss=loss)
@@ -236,7 +239,10 @@ class MambaLLDClassifier(nn.Module):
 
         loss = None
         if labels is not None:
-            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss(weight=self.config._loss_scaling)
+            if self.loss_fct is None:
+                if self.config._loss_scaling is not None:
+                    self.config._loss_scaling = self.config._loss_scaling.to(labels.device)
+                self.loss_fct = nn.CrossEntropyLoss(weight=self.config._loss_scaling)
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
             
         return SequenceClassifierOutput(logits=logits, loss=loss)
