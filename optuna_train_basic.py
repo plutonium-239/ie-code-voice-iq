@@ -201,9 +201,6 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("dataset", type=str, help="Dataset to train and test on")
-    parser.add_argument("--threshold", "-t", default=0.5, type=float, help="Classification threshold")
-    parser.add_argument("--track", default=True, action=argparse.BooleanOptionalAction, help="Track in Dashboard")
     parser.add_argument("--num_trials", "-n", default=100, type=int, help="Number of optimization runs")
     parser.add_argument("--resume_study", type=str, help="Name of the study to resume")
 
