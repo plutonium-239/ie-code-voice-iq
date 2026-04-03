@@ -96,7 +96,7 @@ def main(args):
             config.input_dim = num_features
             return models.get_model("conv1d", config)
         
-        model_name = trial.params['model_name']
+        model_name = trial.params['model_name_or_path']
 
         if model_name == "conv1d":
             model_config = models.Conv1DConfig(
@@ -136,11 +136,11 @@ def main(args):
 
     # Trainer automatically merges these into training_args per trial
     def hp_space(trial: optuna.Trial):
-        trial.params['model_name'] = trial.suggest_categorical("model_name_or_path", ["conv1d", "mamba"])
+        model_name = trial.suggest_categorical("model_name_or_path", ["conv1d", "mamba"])
 
         return {
-            "gradient_checkpointing": True if trial.params["model_name"] == "mamba" else False,
-            "gradient_accumulation_steps": 4 if trial.params["model_name"] == "mamba" else 1,
+            "gradient_checkpointing": True if model_name == "mamba" else False,
+            "gradient_accumulation_steps": 4 if model_name == "mamba" else 1,
             "learning_rate": trial.suggest_float("learning_rate", 1e-7, 1e-4, log=True),
             "lr_scheduler_type": trial.suggest_categorical("lr_scheduler_type", ["linear", "cosine", "constant"]),
             "weight_decay": trial.suggest_categorical("weight_decay", [0, 0.01, 0.1]),
