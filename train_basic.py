@@ -10,7 +10,7 @@ import evaluate
 import mlflow
 import mlflow.config
 import numpy as np
-from sklearn.utils import compute_sample_weight
+from sklearn.utils import compute_class_weight
 import torch
 from datasets import load_dataset
 from loguru import logger
@@ -123,7 +123,7 @@ def main():
     std = all_values.std(axis=0) + 1e-9
     if model_config.scale_loss:
         all_labels = np.asarray(dataset[args.label_column])
-        model_config._loss_scaling = torch.from_numpy(compute_sample_weight(class_weight='balanced', y=all_labels))
+        model_config._loss_scaling = torch.from_numpy(compute_class_weight(class_weight='balanced', classes=list(range(num_labels)), y=all_labels))
 
     dataset.set_format('torch')
     eval_dataset.set_format('torch')
