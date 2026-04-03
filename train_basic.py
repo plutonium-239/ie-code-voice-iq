@@ -123,7 +123,7 @@ def main():
     std = all_values.std(axis=0) + 1e-9
     if model_config.scale_loss:
         all_labels = np.asarray(dataset[args.label_column])
-        model_config._loss_scaling = torch.from_numpy(compute_class_weight(class_weight='balanced', classes=np.arange(num_labels), y=all_labels))
+        model_config._loss_scaling = torch.from_numpy(compute_class_weight(class_weight='balanced', classes=np.arange(num_labels), y=all_labels)).float()
 
     dataset.set_format('torch')
     eval_dataset.set_format('torch')
