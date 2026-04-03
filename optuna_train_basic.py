@@ -157,7 +157,7 @@ def main(args):
         auto_find_batch_size=True,
         logging_strategy="epoch",
         load_best_model_at_end=True,
-        metric_for_best_model="eval_mcc",  # MUST match the key returned by compute_metrics
+        metric_for_best_model="mcc",  # MUST match the key returned by compute_metrics
         greater_is_better=True,
         save_total_limit=1,
         report_to=[],                      # Prevent MLflow/Comet spam per trial
@@ -183,12 +183,16 @@ def main(args):
     )
     
     logger.info("Starting HF Trainer Hyperparameter Search...")
+
+    def compute_objective(metrics: dict[str, float]) -> float:
+        return metrics['mcc']
     
     # We pass Optuna-specific study configs directly as kwargs
     best_run = trainer.hyperparameter_search(
         direction="maximize",
         backend="optuna",
         n_trials=args.num_trials,
+        compute_objective=compute_objective,
         hp_space=hp_space,
         # The following kwargs are passed straight through to optuna.create_study()
         storage="sqlite:///optuna_studies_llds.sqlite3",
