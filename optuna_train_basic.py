@@ -95,8 +95,9 @@ def main(args):
             config.num_classes = num_labels
             config.input_dim = num_features
             return models.get_model("conv1d", config)
+        
+        model_name = trial.params['model_name']
 
-        model_name = trial.suggest_categorical("model_name_or_path", ["conv1d", "mamba"])
         if model_name == "conv1d":
             model_config = models.Conv1DConfig(
                 hidden_channels=trial.suggest_categorical("hidden_channels", [128, 256, 512, 1024, 2048, 4096]),
@@ -135,6 +136,8 @@ def main(args):
 
     # Trainer automatically merges these into training_args per trial
     def hp_space(trial: optuna.Trial):
+        trial.params['model_name'] = trial.suggest_categorical("model_name_or_path", ["conv1d", "mamba"])
+
         return {
             "gradient_checkpointing": True if trial.params["model_name"] == "mamba" else False,
             "gradient_accumulation_steps": 4 if trial.params["model_name"] == "mamba" else 1,
