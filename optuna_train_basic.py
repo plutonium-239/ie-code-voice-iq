@@ -188,7 +188,7 @@ def main(args):
         n_trials=args.num_trials,
         hp_space=hp_space,
         # The following kwargs are passed straight through to optuna.create_study()
-        storage="sqlite:///optuna_studies_llds.sqlite3" if args.track else None,
+        storage="sqlite:///optuna_studies_llds.sqlite3",
         study_name=study_name,
         load_if_exists=args.resume_study is not None,
         sampler=optuna.samplers.TPESampler(constant_liar=True),
