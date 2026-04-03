@@ -141,6 +141,7 @@ def main(args):
         return {
             "gradient_checkpointing": True if model_name == "mamba" else False,
             "gradient_accumulation_steps": 4 if model_name == "mamba" else 1,
+            "per_device_train_batch_size": 16 if model_name == "mamba" else 64,
             "learning_rate": trial.suggest_float("learning_rate", 1e-7, 1e-4, log=True),
             "lr_scheduler_type": trial.suggest_categorical("lr_scheduler_type", ["linear", "cosine", "constant"]),
             "weight_decay": trial.suggest_categorical("weight_decay", [0, 0.01, 0.1]),
