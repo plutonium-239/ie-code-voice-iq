@@ -120,6 +120,9 @@ def main():
     all_values = np.concatenate([*dataset[args.lld_column]]) # [S1+S2+...+Sn, 26]
     mean = all_values.mean(axis=0)
     std = all_values.std(axis=0) + 1e-9
+    if model_config.scale_loss:
+        all_labels = torch.as_tensor(dataset[args.label_column])
+        _, model_config._loss_scaling = torch.unique(all_labels, return_counts=True)
 
     dataset.set_format('torch')
     eval_dataset.set_format('torch')
@@ -132,6 +135,7 @@ def main():
     accuracy_metric = evaluate.load("accuracy")
     f1_metric = evaluate.load("f1")
     roc_auc_metric = evaluate.load("roc_auc", "multiclass")
+    mcc_metric = evaluate.load("matthews_correlation")
 
     # 1. Load Processor and Model
     logger.info(f"Loading model {args.model_name_or_path}")
@@ -157,6 +161,7 @@ def main():
             "f1_binary": f1_metric.compute(predictions=predictions.astype(bool).astype(int), references=labels.astype(bool).astype(int))["f1"],
             "roc_auc": roc_auc_metric.compute(prediction_scores=probs, references=labels, multi_class="ovr")["roc_auc"],
             "roc_auc_binary": roc_auc_metric.compute(prediction_scores=probs_binary, references=labels.astype(bool).astype(int))["roc_auc"],
+            "mcc": mcc_metric.compute(predictions=predictions, references=labels)["matthews_correlation"],
         }
 
     # 4. Configure Training Arguments

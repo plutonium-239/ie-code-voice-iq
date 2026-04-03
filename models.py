@@ -19,13 +19,16 @@ class CustomConfig(PretrainedConfig):
     Base configuration for our custom models. This is not a Hugging Face PretrainedConfig,
 
     Args:
-        model_type (str): Identifier for the model type (default: "conv1d").
+        model_type (str): Identifier for the model type.
         input_dim (int): Number of input features per time step (e.g., number of LLDs).
         num_classes (int): Number of output classes for classification.
+        scale_loss (bool): Whether to apply class weighting to the loss function based on class imbalance.
     """
     model_type: str
     input_dim: int = 128
     num_classes: int = 2
+    scale_loss: bool = False
+    _loss_scaling: Optional[torch.Tensor] = None
 
 @dataclass
 class Conv1DConfig(CustomConfig):
@@ -121,7 +124,7 @@ class Conv1DClassifier(nn.Module):
 
         loss = None
         if labels is not None:
-            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
+            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss(weight=self.config._loss_scaling)
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
 
         return SequenceClassifierOutput(logits=logits, loss=loss)
@@ -233,7 +236,7 @@ class MambaLLDClassifier(nn.Module):
 
         loss = None
         if labels is not None:
-            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss()
+            self.loss_fct = self.loss_fct or nn.CrossEntropyLoss(weight=self.config._loss_scaling)
             loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
             
         return SequenceClassifierOutput(logits=logits, loss=loss)
