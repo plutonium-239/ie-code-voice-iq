@@ -101,7 +101,7 @@ class ConvStem(nn.Module):
 		act_cls = nn.SiLU if activation == "silu" else nn.ReLU
 
 		# initial downsampling
-		self.layers = nn.Sequential(
+		self.downsample_layers = nn.Sequential(
 			# pointwise conv
 			nn.Conv1d(input_dim, hidden_channels, kernel_size=1),
 			nn.BatchNorm1d(hidden_channels),
@@ -137,6 +137,7 @@ class ConvStem(nn.Module):
 		# x shape: (batch_size, seq_len, input_dim)
 		# PyTorch Conv1d expects: (batch_size, channels, seq_len)
 		x = x.transpose(1, 2)
+		x = self.downsample_layers(x)
 
 		for block in self.res_blocks:
 			x = block(x)
