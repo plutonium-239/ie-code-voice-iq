@@ -51,7 +51,7 @@ class Conv1DConfig(CustomConfig):
 	num_hidden_layers: int = 3
 	activation: Literal["relu", "silu"] = "relu"
 	pooling: Literal["mean", "max"] = "mean"
-	dropout = 0.1
+	dropout : float = 0.1
 	residual: bool = True
 
 
