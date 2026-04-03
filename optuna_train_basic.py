@@ -193,7 +193,6 @@ def main(args):
         load_if_exists=args.resume_study is not None,
         sampler=optuna.samplers.TPESampler(constant_liar=True),
         pruner=optuna.pruners.HyperbandPruner(),
-        constant_liar=False,
     )
     
     logger.success(f"\nBest Run:\n{best_run}")
