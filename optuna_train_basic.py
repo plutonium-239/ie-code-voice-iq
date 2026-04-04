@@ -150,19 +150,23 @@ def main(args):
             "weight_decay": trial.suggest_categorical("weight_decay", [0, 0.01, 0.1]),
         }
 
+    study_name = (
+        args.resume_study
+        or f"DL_Search_{args.dataset_name.replace('/', '-')}_{args.force_model or ''}_{datetime.now().strftime('%d%b%yT%H%M')}"
+    )
+
     # 3. Base Training Arguments
     training_args = TrainingArguments(
-        output_dir="./optuna_runs",
+        output_dir=f"./optuna_runs/{study_name}",
         do_train=True,
         do_eval=True,
         eval_strategy="epoch",
         save_strategy="epoch",
         logging_strategy="epoch",
         num_train_epochs= 50,
-        load_best_model_at_end=True,
         metric_for_best_model="mcc",  # MUST match the key returned by compute_metrics
         greater_is_better=True,
-        save_total_limit=2,
+        save_total_limit=1,
         auto_find_batch_size=True,
         report_to=[],                      # Prevent MLflow/Comet spam per trial
         # disable_tqdm=True,
@@ -179,17 +183,14 @@ def main(args):
         data_collator=data_collator,
         compute_metrics=compute_metrics,
     )
-
-    # 5. Run Hyperparameter Search
-    study_name = (
-        args.resume_study
-        or f"DL_Search_{args.dataset_name.replace('/', '-')}_{args.force_model or ''}_{datetime.now().strftime('%d%b%yT%H%M')}"
-    )
     
     logger.info("Starting HF Trainer Hyperparameter Search...")
 
     def compute_objective(metrics: dict[str, float]) -> float:
-        return metrics['eval_mcc']
+        best_metric = trainer.state.best_metric
+        logger.success(f"Best metric occured at step {trainer.state.best_global_step} with value {best_metric}")
+        assert best_metric is not None
+        return best_metric
 
     # We pass Optuna-specific study configs directly as kwargs
     best_run = trainer.hyperparameter_search(
