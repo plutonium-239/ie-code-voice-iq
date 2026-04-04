@@ -136,7 +136,10 @@ def main(args):
 
     # Trainer automatically merges these into training_args per trial
     def hp_space(trial: optuna.Trial):
-        model_name = trial.suggest_categorical("model_name_or_path", ["conv1d", "mamba"])
+        if args.force_model is None:
+            model_name = trial.suggest_categorical("model_name_or_path", ["conv1d", "mamba"])
+        else:
+            model_name = trial.suggest_categorical("model_name_or_path", [args.force_model])
 
         return {
             "gradient_checkpointing": True if model_name == "mamba" else False,
@@ -150,17 +153,17 @@ def main(args):
     # 3. Base Training Arguments
     training_args = TrainingArguments(
         output_dir="./optuna_runs",
-        eval_strategy="epoch",
-        save_strategy="best",
         do_train=True,
         do_eval=True,
-        num_train_epochs= 50,
-        auto_find_batch_size=True,
+        eval_strategy="epoch",
+        save_strategy="epoch",
         logging_strategy="epoch",
+        num_train_epochs= 50,
         load_best_model_at_end=True,
         metric_for_best_model="mcc",  # MUST match the key returned by compute_metrics
         greater_is_better=True,
-        save_total_limit=1,
+        save_total_limit=2,
+        auto_find_batch_size=True,
         report_to=[],                      # Prevent MLflow/Comet spam per trial
         # disable_tqdm=True,
         bf16=torch.cuda.is_available(),
@@ -180,14 +183,14 @@ def main(args):
     # 5. Run Hyperparameter Search
     study_name = (
         args.resume_study
-        or f"DL_Search_{args.dataset_name.split('/')[-1].split('.')[0]}_{datetime.now().strftime('%Y%m%d-%H%M')}"
+        or f"DL_Search_{args.dataset_name.replace('/', '-')}_{args.force_model or ''}_{datetime.now().strftime('%d%b%yT%H%M')}"
     )
     
     logger.info("Starting HF Trainer Hyperparameter Search...")
 
     def compute_objective(metrics: dict[str, float]) -> float:
         return metrics['eval_mcc']
-    
+
     # We pass Optuna-specific study configs directly as kwargs
     best_run = trainer.hyperparameter_search(
         direction="maximize",
@@ -200,7 +203,7 @@ def main(args):
         study_name=study_name,
         load_if_exists=args.resume_study is not None,
         sampler=optuna.samplers.TPESampler(constant_liar=True),
-        pruner=optuna.pruners.HyperbandPruner(),
+        pruner=optuna.pruners.HyperbandPruner() if args.prune else optuna.pruners.NopPruner(),
     )
     
     logger.success(f"\nBest Run:\n{best_run}")
@@ -209,7 +212,9 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--num_trials", "-n", default=100, type=int, help="Number of optimization runs")
+    parser.add_argument("--force_model", type=str, help="If you want to only force a single model_name")
     parser.add_argument("--resume_study", type=str, help="Name of the study to resume")
+    parser.add_argument("--prune", default=False, action=argparse.BooleanOptionalAction, help="Whether to stop runs early")
 
     args = parser.parse_args()
     main(args)
