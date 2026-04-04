@@ -123,7 +123,7 @@ def main(args):
                 hd = model_config.hidden_size * model_config.expand / model_config.num_heads
                 if not hd.is_integer():
                     raise optuna.TrialPruned()
-                model_config.head_dim = hd
+                model_config.head_dim = int(hd)
 
         if model_config.scale_loss:
             model_config._loss_scaling = _loss_scaling
