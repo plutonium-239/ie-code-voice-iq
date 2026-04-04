@@ -188,8 +188,11 @@ def main(args):
 
     def compute_objective(metrics: dict[str, float]) -> float:
         best_metric = trainer.state.best_metric
-        logger.success(f"Best metric occured at step {trainer.state.best_global_step} with value {best_metric}")
+        if trainer.state.best_global_step is None:
+            # : minimum MCC = -1, not 0.
+            best_metric = -1
         assert best_metric is not None
+        logger.success(f"Best metric occured at step {trainer.state.best_global_step} with value {best_metric}")
         return best_metric
 
     # We pass Optuna-specific study configs directly as kwargs
