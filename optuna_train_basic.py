@@ -121,7 +121,7 @@ def main(args):
             if model_config.mamba_version == 'mamba2':
                 model_config.num_heads = trial.suggest_categorical("num_heads", [2, 4, 8, 16, 32])
                 hd = model_config.hidden_size * model_config.expand / model_config.num_heads
-                if not hd.is_integer():
+                if not hd.is_integer() or hd % 8 != 0: # 8 is the default num_groups in mamba
                     raise optuna.TrialPruned()
                 model_config.head_dim = int(hd)
 
@@ -192,7 +192,8 @@ def main(args):
             # : minimum MCC = -1, not 0.
             best_metric = -1
         assert best_metric is not None
-        logger.success(f"Best metric occured at step {trainer.state.best_global_step} with value {best_metric}")
+        if trainer.state.epoch == trainer.state.num_train_epochs - 1:
+            logger.success(f"Best metric occured at step {trainer.state.best_global_step} with value {best_metric}")
         return best_metric
 
     # We pass Optuna-specific study configs directly as kwargs
