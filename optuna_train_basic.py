@@ -192,8 +192,8 @@ def main(args):
             # : minimum MCC = -1, not 0.
             best_metric = -1
         assert best_metric is not None
-        if trainer.state.epoch == trainer.state.num_train_epochs - 1:
-            logger.success(f"Best metric occured at step {trainer.state.best_global_step} with value {best_metric}")
+        if trainer.state.epoch == trainer.state.num_train_epochs:
+            logger.success(f"Best metric occured at step {trainer.state.best_global_step // len(trainer.get_train_dataloader()) } with value {best_metric}")
         return best_metric
 
     # We pass Optuna-specific study configs directly as kwargs

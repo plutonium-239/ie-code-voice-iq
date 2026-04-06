@@ -14,6 +14,44 @@ from transformers import (
 from transformers.modeling_outputs import SequenceClassifierOutput
 
 
+class CustomHXEntLoss(nn.Module):
+	def __init__(self, bin_alpha: float = 1, **kwargs) -> None:
+		super().__init__()
+
+		self.bin_alpha = bin_alpha
+		self.xent = nn.CrossEntropyLoss(**kwargs)
+		self.bin_xent = nn.NLLLoss()
+
+	def forward(self, logits: torch.FloatTensor, labels: torch.LongTensor, bin_alpha: Optional[float] = None) -> float:
+		"""
+		Args:
+		    logits: (batch_size, num_classes) raw output from the model
+		    labels: (batch_size,) integer class labels
+		"""
+		mc_loss = self.xent(logits, labels)
+		if logits.shape[1] < 2:
+			return mc_loss
+		probs = logits.softmax(dim=1)
+		
+		# this is the only way to do this.
+		# because we can only take a sum after they have been converted into probs (softmax)
+		# but CrossEntropyLoss/BCE does not operate on probabilities (need raw logits)
+
+		# -ve log likelihood to be fed into NLLLoss
+		logprobs_binary = torch.stack([probs[:,0], probs[:, 1:].sum(dim=-1)], dim=-1).log()
+		bin_loss = self.bin_xent(logprobs_binary, labels.bool().long())
+		return mc_loss + (bin_alpha or self.bin_alpha)*bin_loss
+
+
+def get_loss_function(loss_type: str, weight: Optional[torch.Tensor] = None):
+	if loss_type == 'xent':
+		return nn.CrossEntropyLoss(weight=weight)
+	elif loss_type == 'customhxent':
+		return CustomHXEntLoss(weight=weight)
+	else:
+		raise ValueError(f"Unknown loss type: {loss_type}")
+
+
 @dataclass
 class CustomConfig(PretrainedConfig):
 	"""
@@ -29,6 +67,7 @@ class CustomConfig(PretrainedConfig):
 	model_type: str
 	input_dim: int = 128
 	num_classes: int = 2
+	loss_type: Literal['xent', 'customhxent'] = 'xent'
 	scale_loss: bool = False
 	_loss_scaling: Optional[torch.Tensor] = None
 
@@ -201,7 +240,7 @@ class Conv1DClassifier(nn.Module):
 			if self.loss_fct is None:
 				if self.config._loss_scaling is not None:
 					self.config._loss_scaling = self.config._loss_scaling.to(labels.device)
-				self.loss_fct = nn.CrossEntropyLoss(weight=self.config._loss_scaling)
+				self.loss_fct = get_loss_function(self.config.loss_type, weight=self.config._loss_scaling)
 			loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
 		return SequenceClassifierOutput(logits=logits, loss=loss)
 
@@ -323,7 +362,7 @@ class MambaLLDClassifier(nn.Module):
 			if self.loss_fct is None:
 				if self.config._loss_scaling is not None:
 					self.config._loss_scaling = self.config._loss_scaling.to(labels.device)
-				self.loss_fct = nn.CrossEntropyLoss(weight=self.config._loss_scaling)
+				self.loss_fct = get_loss_function(self.config.loss_type, weight=self.config._loss_scaling)
 			loss = self.loss_fct(logits.view(-1, self.config.num_classes), labels.view(-1))
 
 		return SequenceClassifierOutput(logits=logits, loss=loss)
