@@ -121,7 +121,7 @@ def main(args):
             if model_config.mamba_version == 'mamba2':
                 model_config.num_heads = trial.suggest_categorical("num_heads", [2, 4, 8, 16, 32])
                 hd = model_config.hidden_size * model_config.expand / model_config.num_heads
-                if not hd.is_integer() or hd % 8 != 0: # 8 is the default num_groups in mamba
+                if not hd.is_integer() or model_config.num_heads % 8 != 0: # 8 is the default num_groups in mamba
                     raise optuna.TrialPruned()
                 model_config.head_dim = int(hd)
 
