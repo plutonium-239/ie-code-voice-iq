@@ -107,6 +107,7 @@ def main(args):
                 dropout=trial.suggest_float("dropout", 0, 0.5, step=0.05),
                 residual=trial.suggest_categorical("residual", [True, False]),
                 scale_loss=trial.suggest_categorical("scale_loss", [True, False]),
+                loss_type=trial.suggest_categorical("loss_type", ["xent", "customhxent"]),
             )
         else:
             model_config = models.MambaCustomConfig(
@@ -117,11 +118,12 @@ def main(args):
                 state_size=trial.suggest_categorical("state_size", [16, 32, 64, 128, 256]),
                 feature_projector=trial.suggest_categorical("feature_projector", ["conv", "linear"]),
                 scale_loss=trial.suggest_categorical("scale_loss", [True, False]),
+                loss_type=trial.suggest_categorical("loss_type", ["xent", "customhxent"]),
             )
             if model_config.mamba_version == 'mamba2':
-                model_config.num_heads = trial.suggest_categorical("num_heads", [2, 4, 8, 16, 32])
+                model_config.num_heads = trial.suggest_categorical("num_heads", [8, 16, 24, 32])
                 hd = model_config.hidden_size * model_config.expand / model_config.num_heads
-                if not hd.is_integer() or model_config.num_heads % 8 != 0: # 8 is the default num_groups in mamba
+                if not hd.is_integer():
                     raise optuna.TrialPruned()
                 model_config.head_dim = int(hd)
 
@@ -132,7 +134,12 @@ def main(args):
         model_config.input_dim = num_features
 
         logger.info(f"Decided to run with {model_config}")
-        return models.get_model(model_name, model_config)
+        model = models.get_model(model_name, model_config)
+        num_params = sum(p.numel() for p in trainer.model.parameters() if p.requires_grad)
+        if num_params > 50e6:
+            logger.warning(f"Trial {state.trial_name} has {num_params/1e6:.2f}M parameters, which is too large. Pruning.")
+            raise optuna.TrialPruned()
+        return model
 
     # Trainer automatically merges these into training_args per trial
     def hp_space(trial: optuna.Trial):
