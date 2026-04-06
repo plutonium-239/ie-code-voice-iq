@@ -136,8 +136,9 @@ def main(args):
         logger.info(f"Decided to run with {model_config}")
         model = models.get_model(model_name, model_config)
         num_params = sum(p.numel() for p in trainer.model.parameters() if p.requires_grad)
+        trial.set_user_attr('num_params', f"{num_params/1e6:.2f}M")
         if num_params > 50e6:
-            logger.warning(f"Trial {state.trial_name} has {num_params/1e6:.2f}M parameters, which is too large. Pruning.")
+            logger.warning(f"Trial {trial.number} has {num_params/1e6:.2f}M parameters, which is too large. Pruning.")
             raise optuna.TrialPruned()
         return model
 
