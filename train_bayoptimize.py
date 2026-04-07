@@ -58,8 +58,8 @@ def train_one_kfolds(trial: optuna.Trial) -> Tuple[float, float]:
 	model_bin = make_binary_model(trial, pos_scaling)
 	
 	for train_idx, test_idx in skf:
-		model_bin.fit(x[train_idx], y_binary[train_idx])
-		metrics = evaluate_binary_returning(model_bin, x[test_idx], y_binary[test_idx], threshold=args.threshold)
+		model_bin.fit(x.iloc[train_idx], y_binary.iloc[train_idx])
+		metrics = evaluate_binary_returning(model_bin, x.iloc[test_idx], y_binary.iloc[test_idx], threshold=args.threshold)
 		all_metrics.append(metrics)
 	trial.set_user_attr('all_metrics', str(all_metrics))
 	return np.mean(all_metrics, axis=0)
@@ -130,10 +130,10 @@ if __name__ == '__main__':
 	args = parser.parse_args()
 
 	dataset = pd.read_parquet(args.dataset)
-	dataset = dataset[dataset.emotion != "Vocal Fry / Disengagement"]
+	dataset = dataset[dataset.emotion != "Vocal Fry / Disengagement"].reset_index(drop=True)
 
-	x = dataset.drop(columns=['call_id', 'start', 'end', 'emotion', 'is_anomaly'])
-	y_binary = dataset['is_anomaly']	
+	x : pd.DataFrame = dataset.drop(columns=['call_id', 'start', 'end', 'emotion', 'is_anomaly'])
+	y_binary : pd.Series = dataset['is_anomaly']	
 
 	# x_train, x_test, y_bin_train, y_bin_test = train_test_split(
 	# 	x, y_binary, test_size=0.2,
