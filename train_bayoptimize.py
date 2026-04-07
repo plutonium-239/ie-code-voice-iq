@@ -140,6 +140,6 @@ if __name__ == '__main__':
 	# 	stratify=y_binary,
 	# 	random_state=42,
 	# )
-	skf = StratifiedKFold(5, random_state=random_state).split(x, y_binary)
+	skf = StratifiedKFold(5).split(x, y_binary)
 
 	main(args)
