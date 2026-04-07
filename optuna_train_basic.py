@@ -137,7 +137,7 @@ def main(args):
         model = models.get_model(model_name, model_config)
         num_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
         trial.set_user_attr('num_params', f"{num_params/1e6:.2f}M")
-        if num_params > 50e6:
+        if num_params > args.size_thresh:
             logger.warning(f"Trial {trial.number} has {num_params/1e6:.2f}M parameters, which is too large. Pruning.")
             raise optuna.TrialPruned()
         return model
@@ -227,6 +227,7 @@ if __name__ == "__main__":
     parser.add_argument("--num_trials", "-n", default=100, type=int, help="Number of optimization runs")
     parser.add_argument("--force_model", type=str, help="If you want to only force a single model_name")
     parser.add_argument("--resume_study", type=str, help="Name of the study to resume")
+    parser.add_argument("--size_thresh", default=50e6, type=float, help="Dont allow trials with more than this size to proceed (e.g. 50e6)")
     parser.add_argument("--prune", default=False, action=argparse.BooleanOptionalAction, help="Whether to stop runs early")
 
     args = parser.parse_args()
