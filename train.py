@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 from xgboost import XGBClassifier
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score, matthews_corrcoef
 from sklearn.utils.class_weight import compute_sample_weight
 import plotext as plt
 import argparse
@@ -20,6 +20,7 @@ def evaluate_binary(model, x, y, mode='train', threshold=0.5, markdown=False):
 		res += '```\n'
 	res += classification_report(y, y_pred) + '\n'
 	res += f"ROC-AUC: {roc_auc_score(y, y_pred_probs)}\n"
+	res += f"MCC: {matthews_corrcoef(y, y_pred)}\n"
 	if markdown:
 		res += '```\n'
 	return res

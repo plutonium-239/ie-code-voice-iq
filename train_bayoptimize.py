@@ -8,27 +8,28 @@ import optuna_dashboard
 import pandas as pd
 import numpy as np
 from xgboost import XGBClassifier
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+from sklearn.model_selection import StratifiedKFold, train_test_split
+from sklearn.metrics import classification_report, confusion_matrix, matthews_corrcoef, roc_auc_score
 from sklearn.utils.class_weight import compute_sample_weight
 import argparse
 import plotly.express as px
 
 from train import evaluate_binary
 
+random_state = 1337
 
-def evaluate_binary_returning(model, x, y, mode='train', threshold=0.5) -> Tuple[float, float]:
+def evaluate_binary_returning(model, x, y, threshold=0.5) -> Tuple[float, float]:
 	"""Evaluate a binary classifier and print metrics."""
 	y_pred_probs = model.predict_proba(x)[:, 1]
 	y_pred = (y_pred_probs > threshold).astype(int)
 	# print(f"=== Binary model – {mode.upper()} === ({threshold=})")
-	metrics = classification_report(y, y_pred, output_dict=True)
-	auc = roc_auc_score(y, y_pred_probs)
-	return auc, metrics['True']['f1-score']
+	# metrics: dict = classification_report(y, y_pred, output_dict=True)
+	auc: float = roc_auc_score(y, y_pred_probs)
+	mcc = matthews_corrcoef(y, y_pred)
 
-def make_binary_model(trial: Union[optuna.Trial, optuna.trial.FrozenTrial]):
-	pos_scaling = (~y_bin_train).sum()/y_bin_train.sum() # #neg / #pos
-	
+	return auc, mcc
+
+def make_binary_model(trial: Union[optuna.Trial, optuna.trial.FrozenTrial], pos_scaling: float):
 	model_bin = XGBClassifier(
 		booster=trial.suggest_categorical('booster', ['gbtree', 'dart', ]),
 		max_depth=trial.suggest_int('max_depth', 1, 10),
@@ -43,23 +44,32 @@ def make_binary_model(trial: Union[optuna.Trial, optuna.trial.FrozenTrial]):
 		objective='binary:logistic',
 		eval_metric='auc',
 		scale_pos_weight=pos_scaling,
-		# random_state=42,
+		random_state=random_state,
 	)
 	return model_bin
 
-def train_one(trial: optuna.Trial):
+def train_one_kfolds(trial: optuna.Trial) -> Tuple[float, float]:
 	# # Anomaly Binary Model
+	all_metrics = []
+	trial.set_user_attr('random_state', random_state)
+	# since we are using stratified k fold cv, the pos_scaling will be identical for each fold.
+	pos_scaling = (~y_binary).sum()/y_binary.sum() # #neg / #pos
 
-	model_bin = make_binary_model(trial)
-	trial.set_user_attr('random_state', model_bin.random_state)
-	model_bin.fit(x_train, y_bin_train)
-
-	# evaluate_binary(model_bin, x_train, y_bin_train, 'train', threshold=args.threshold)
-	metrics = evaluate_binary_returning(model_bin, x_test, y_bin_test, 'test', threshold=args.threshold)
-	return metrics
+	model_bin = make_binary_model(trial, pos_scaling)
+	
+	for train_idx, test_idx in skf:
+		model_bin.fit(x[train_idx], y_binary[train_idx])
+		metrics = evaluate_binary_returning(model_bin, x[test_idx], y_binary[test_idx], threshold=args.threshold)
+		all_metrics.append(metrics)
+	trial.set_user_attr('all_metrics', str(all_metrics))
+	return np.mean(all_metrics, axis=0)
 
 def best_trial_analyzer(trial: optuna.trial.FrozenTrial):
-	model_bin = make_binary_model(trial)
+	x_train, x_test, y_bin_train, y_bin_test = train_test_split(
+		x, y_binary, test_size=0.2, stratify=y_binary, random_state=42,
+	)
+	pos_scaling = (~y_binary).sum()/y_binary.sum() # #neg / #pos
+	model_bin = make_binary_model(trial, pos_scaling)
 	model_bin.fit(x_train, y_bin_train)
 
 	note = f'# Evaluations (Trial {trial.number})\n'
@@ -85,7 +95,7 @@ def best_trial_analyzer(trial: optuna.trial.FrozenTrial):
 	# optuna_dashboard.save_plotly_graph_object()
 
 def main(args):
-	study_name = args.resume_study or f"xgboost {args.dataset.split('/')[-1].split('.')[0]} {datetime.now().strftime('%Y/%m/%d-%H:%M')}"
+	study_name = args.resume_study or f"xgboost MCC {args.dataset.split('/')[-1].split('.')[0]} {datetime.now().strftime('%Y/%m/%d-%H:%M')}"
 	if args.track:
 		storage = optuna.storages.RDBStorage('sqlite:///optuna_studies.sqlite3')
 	else:
@@ -99,10 +109,10 @@ def main(args):
 		pruner=optuna.pruners.NopPruner(),
 		load_if_exists=args.resume_study is not None
 	)
-	study.set_metric_names(['ROC-AUC-test', '+ve-F1-test'])
+	study.set_metric_names(['ROC-AUC-test', 'MCC-test'])
 	if args.track:
 		optuna_dashboard.set_objective_names(study, study.metric_names)
-	study.optimize(train_one, n_trials=args.num_trials, n_jobs=8, show_progress_bar=True)
+	study.optimize(train_one_kfolds, n_trials=args.num_trials, n_jobs=8, show_progress_bar=True)
 	for t in study.best_trials:
 		t.storage = storage
 		t.study = study
@@ -125,10 +135,11 @@ if __name__ == '__main__':
 	x = dataset.drop(columns=['call_id', 'start', 'end', 'emotion', 'is_anomaly'])
 	y_binary = dataset['is_anomaly']	
 
-	x_train, x_test, y_bin_train, y_bin_test = train_test_split(
-		x, y_binary, test_size=0.2,
-		stratify=y_binary,
-		random_state=42,
-	)
+	# x_train, x_test, y_bin_train, y_bin_test = train_test_split(
+	# 	x, y_binary, test_size=0.2,
+	# 	stratify=y_binary,
+	# 	random_state=42,
+	# )
+	skf = StratifiedKFold(5, random_state=random_state).split(x, y_binary)
 
 	main(args)
