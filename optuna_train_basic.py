@@ -171,7 +171,7 @@ def main(args):
         eval_strategy="epoch",
         save_strategy="epoch",
         logging_strategy="epoch",
-        num_train_epochs= 50,
+        num_train_epochs=20,
         metric_for_best_model="mcc",  # MUST match the key returned by compute_metrics
         greater_is_better=True,
         save_total_limit=1,
@@ -180,6 +180,7 @@ def main(args):
         # disable_tqdm=True,
         bf16=torch.cuda.is_available(),
         gradient_checkpointing_kwargs= {'use_reentrant': True},
+        seed=1337
     )
 
     # 4. Initialize Trainer
