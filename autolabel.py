@@ -51,7 +51,8 @@ class LabelState(Base):
 	speaker = Column(String)
 	source = Column(String)  # 'gemini', 'manual'
 	status = Column(String)  # 'suggested', 'accepted', 'rejected'
-	version = Column(Integer, default=2)
+	version = Column(Integer, default=3)
+	confidence = Column(Integer)
 
 
 Base.metadata.create_all(bind=engine)
@@ -62,6 +63,7 @@ class Label(BaseModel):
 	end_time: float
 	emotion: int
 	speaker: str
+	confidence: int
 
 
 class LabelList(BaseModel):
@@ -86,6 +88,7 @@ Find these particular emotions in the given audio track.
 5. Vocal Fry / Disengagement
 
 Find 0-3 instances of each. Every emotion does not need to be present in the audio.
+For each detected anomaly, provide a confidence rating from 0-100 indicating how certain you are of the emotion based on the acoustic features.
 
 Every emotion will not be present. Refine your search to only have "anomalies". 
 
@@ -161,6 +164,12 @@ Ensure the number of anomalies remains the same (by checking the texts).
 				)
 			self.session_usage += usage
 			return res
+		except errors.ClientError as e:
+			logger.error(e)
+			if e.code == 429:
+				retryDelay = int(e.details[-1]['retryDelay'][:-1])
+				logger.critical(f"Will wait for {retryDelay} seconds.")
+				await asyncio.sleep(retryDelay + 1)
 		except errors.ServerError as e:
 			logger.error(e)
 		except TimeoutError as e:
@@ -212,12 +221,16 @@ async def main(args):
 	db = SessionLocal()
 	audio, t = await s3.fetch_from_s3(args.process_id, args.call_id)
 	transcript = [TranscribedSegment(**x) for x in orjson.loads(t)]
+	labels = db.query(LabelState).filter((LabelState.call_id == args.call_id) and (LabelState.source == 'gemini-high')).all()
+	if len(labels) > 0:
+		logger.warning("Labels already exist for this call_id. Skipping new labelling.")
+		db.close()
+		return
 
 	# res = await gem.get_gemini_suggestions_parted(args.model, audio, transcript)
 	res = await gem.get_gemini_suggestions(args.model, audio, transcript)
 	logger.info(f'{args.model}: {gem.session_usage} Est cost = {gem.session_usage.cost(args.model):.6f} USD')
 	assert res is not None
-	# db.query(LabelState).filter(LabelState.call_id == args.call_id).delete()
 
 	labels = []
 	for pred in res.labels:
@@ -230,6 +243,7 @@ async def main(args):
 				speaker=pred.speaker,
 				source="gemini-high",
 				status="suggested",
+				confidence=pred.confidence,
 			)
 		)
 	db.add_all(labels)

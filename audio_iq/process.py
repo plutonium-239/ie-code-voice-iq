@@ -202,6 +202,8 @@ def process_conversation(
 
         for seg in segs:
             segment_features: pd.DataFrame = features[(features['mean_time'] > seg.start) & (features['mean_time'] < seg.end)]
+            if len(segment_features) == 0:
+                continue
             acoustic = extractor.make_acoustic_segment(segment_features)
             utt = UtteranceFeatures(
                 segment=seg,
