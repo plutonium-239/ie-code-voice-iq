@@ -2,7 +2,7 @@ import argparse
 import asyncio
 import os
 import sys
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import boto3
 import orjson
@@ -101,7 +101,7 @@ Ensure the number of anomalies remains the same (by checking the texts).
 		"""
 
 	async def get_gemini_suggestions(
-		self, model_name: str, audio: bytes, transcript: List[TranscribedSegment]
+		self, model_name: str, audio: bytes, transcript: List[TranscribedSegment], flex: bool = False
 	):
 		t = "\n".join(f"{x}" for x in transcript)
 
@@ -110,8 +110,9 @@ Ensure the number of anomalies remains the same (by checking the texts).
 			{"type": "text", "data": t},
 		]
 
-		res = await self._req(model_name, inputs)
+		res = await self._req(model_name, inputs, service_tier="flex" if flex else None)
 		if res is None:
+			# try standard tier on failure
 			logger.info("Likely dead. Trying again.")
 			res = await self._req(model_name, inputs)
 		return res
@@ -151,16 +152,19 @@ Ensure the number of anomalies remains the same (by checking the texts).
 				res_list += res.labels
 		return LabelList(labels=res_list)
 
-	async def _req(self, model_name: str, inputs: Inputs):
-		logger.info("Sending request to gemini")
+	async def _req(self, model_name: str, inputs: Inputs, service_tier: Optional[str] = None):
+		logger.info(f"Sending request to gemini ({service_tier or 'standard'} tier)")
 		try:
-			async with asyncio.timeout(90):
+			# Flex requests target 1-15 min latency, so we dynamically adjust the timeout
+			timeout_sec = 1800 if service_tier == "flex" else 90
+			async with asyncio.timeout(timeout_sec):
 				res, usage = await self.model.structured_chat_completion(
 					model_name,
 					system_prompt=self.prompt,
 					inputs=inputs,
 					response_format=LabelList,
 					thinking_level="high",
+					service_tier=service_tier
 				)
 			self.session_usage += usage
 			return res
@@ -228,7 +232,7 @@ async def main(args):
 		return
 
 	# res = await gem.get_gemini_suggestions_parted(args.model, audio, transcript)
-	res = await gem.get_gemini_suggestions(args.model, audio, transcript)
+	res = await gem.get_gemini_suggestions(args.model, audio, transcript, args.flex)
 	logger.info(f'{args.model}: {gem.session_usage} Est cost = {gem.session_usage.cost(args.model):.6f} USD')
 	assert res is not None
 
@@ -260,6 +264,12 @@ if __name__ == "__main__":
 		type=str,
 		default="gemini-3.1-pro-preview",
 		help="The model to call for labelling",
+	)
+	parser.add_argument(
+		"--flex",
+		type=str,
+		default=None,
+		help="Use the flex service tier for API requests - 50% lower costs, latency ~10 minutes. Recommended to launch such requests in parallel.",
 	)
 	args = parser.parse_args()
 	asyncio.run(main(args))
