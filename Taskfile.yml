@@ -32,7 +32,8 @@ vars:
 
   call_ids_to_label:
     # sh: cat calls_for_labelling.txt
-    sh: cat calls_batch3.txt
+    sh: cat calls_batch4_lld.txt
+    # sh: cat calls_currently_s3_bulk_data.txt
     # - "376be2475d121eff28335da67ad3a8cc"
     # - "5797d82c4c4207967a1dd3ac6b90f678"
     # - "2501b8cd396eca736e7cb9312f97ff74"
@@ -75,6 +76,8 @@ vars:
     # - "17180c0c67e5a1e047c1ad1363d24413"
     # - "3d4f7ae9475ace3b7d921e2d184d426e"
 
+  flex: false
+
 tasks:
   default:
     cmds:
@@ -109,6 +112,13 @@ tasks:
       - test -f "outputs/{{.call_id}}/lld.parquet"
     cmd: uv run audio_iq/process.py "{{.audio}}" "{{.transcript}}" audio_iq/acoustic_features.json -o outputs/{{.call_id}} --skip_analyze
 
+  update_completed_files_list:
+    cmds:
+      # write all call ids from outputs/{{call_id}} which have an lld.parquet file inside
+      - fd --extension parquet --glob "lld.parquet" outputs/ -x sh -c 'basename $(dirname {})' > already-lld-calls.txt
+      # find the calls present in calls_currently_s3_bulk_data.txt but not in this file
+      - comm -23 <(sort calls_currently_s3_bulk_data.txt) <(sort already-lld-calls.txt)
+
   _temp_for_labelling:
     deps:
       - for: {var: call_ids_to_label}
@@ -117,19 +127,20 @@ tasks:
           call_id: '{{.ITEM}}'
 
   label-single:
+    prefix: '{{.call_id | trunc 8}}'
     requires:
-      vars: 
+      vars:
         - call_id
     cmds:
-      - uv run autolabel.py MGMO "{{.call_id}}@10.148.213.7:5060"
+      - uv run autolabel.py MGMO "{{.call_id}}@10.148.213.7:5060" {{if .flex}}--flex{{end}}
 
   label:
-    cmds:
+    deps:
       - for: {var: call_ids_to_label}
         task: label-single
         vars:
           call_id: '{{.ITEM}}'
-        ignore_error: true
+        # ignore_error: true
 
   build_for_label:
     dir: labelling-frontend
@@ -149,4 +160,4 @@ tasks:
         sh: cat "{{.call_ids_file}}"
     cmds:
       - awk '{ print "cp s3://ienergizer-stt/audio/process/batch/MGMO/"$0"@10.148.213.7:5060.wav s3_bulk_data/"; print "cp s3://ienergizer-stt/transcript/process/batch/MGMO/"$0"@10.148.213.7:5060.json s3_bulk_data/" }' "{{.call_ids_file}}" > "/tmp/for_s5cmd_{{.call_ids_file}}"
-      - s5cmd run "/tmp/for_s5cmd_{{.call_ids_file}}"
+      - s5cmd run "/tmp/for_s5cmd_{{.call_ids_file}}" | moor

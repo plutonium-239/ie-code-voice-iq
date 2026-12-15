@@ -5,7 +5,7 @@ requires-python = ">=3.13"
 dependencies = [
     "boto3>=1.42.59",
     "fastapi[standard]>=0.135.1",
-    "google-genai>=1.56.0",
+    "google-genai>=1.69.0",
     "loguru>=0.7.3",
     "numpy>=2.4.1",
     "openai>=2.14.0",

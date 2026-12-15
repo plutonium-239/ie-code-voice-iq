@@ -21,6 +21,7 @@ logger.remove()
 logger.add(
 	sys.stderr,
 	format="<dim>{time:YYYY-MM-DD HH:mm:ss zz} [{name}:{function}]</> <level>{level.name:.4} {message}</>",
+	colorize=True
 )
 
 load_dotenv()
@@ -71,8 +72,8 @@ class LabelList(BaseModel):
 
 
 class Gem:
-	def __init__(self) -> None:
-		self.session_usage = TokenUsage(0, 0, 0)
+	def __init__(self, flex_tier: bool = False) -> None:
+		self.session_usage = TokenUsage(0, 0, 0, used_flex=flex_tier)
 		self.model = GeminiClient()
 		# ! WHen changing prompt, also update the default version in LabelState table
 		self.prompt = """
@@ -110,7 +111,7 @@ Ensure the number of anomalies remains the same (by checking the texts).
 			{"type": "text", "data": t},
 		]
 
-		res = await self._req(model_name, inputs, service_tier="flex" if flex else None)
+		res = await self._req(model_name, inputs, flex)
 		if res is None:
 			# try standard tier on failure
 			logger.info("Likely dead. Trying again.")
@@ -152,11 +153,11 @@ Ensure the number of anomalies remains the same (by checking the texts).
 				res_list += res.labels
 		return LabelList(labels=res_list)
 
-	async def _req(self, model_name: str, inputs: Inputs, service_tier: Optional[str] = None):
-		logger.info(f"Sending request to gemini ({service_tier or 'standard'} tier)")
+	async def _req(self, model_name: str, inputs: Inputs, flex: bool = False):
+		logger.info(f"Sending request to gemini ({'flex' if flex else 'standard'} tier)")
 		try:
 			# Flex requests target 1-15 min latency, so we dynamically adjust the timeout
-			timeout_sec = 1800 if service_tier == "flex" else 90
+			timeout_sec = 1800 if flex else 90
 			async with asyncio.timeout(timeout_sec):
 				res, usage = await self.model.structured_chat_completion(
 					model_name,
@@ -164,14 +165,14 @@ Ensure the number of anomalies remains the same (by checking the texts).
 					inputs=inputs,
 					response_format=LabelList,
 					thinking_level="high",
-					service_tier=service_tier
+					flex_tier=flex
 				)
 			self.session_usage += usage
 			return res
 		except errors.ClientError as e:
 			logger.error(e)
 			if e.code == 429:
-				retryDelay = int(e.details[-1]['retryDelay'][:-1])
+				retryDelay = int(e.details['error']['details'][-1]['retryDelay'][:-1])
 				logger.critical(f"Will wait for {retryDelay} seconds.")
 				await asyncio.sleep(retryDelay + 1)
 		except errors.ServerError as e:
@@ -220,7 +221,7 @@ s3 = S3()
 
 
 async def main(args):
-	gem = Gem()
+	gem = Gem(flex_tier=args.flex)
 	s3 = S3()
 	db = SessionLocal()
 	audio, t = await s3.fetch_from_s3(args.process_id, args.call_id)
@@ -267,9 +268,9 @@ if __name__ == "__main__":
 	)
 	parser.add_argument(
 		"--flex",
-		type=str,
-		default=None,
-		help="Use the flex service tier for API requests - 50% lower costs, latency ~10 minutes. Recommended to launch such requests in parallel.",
+		action=argparse.BooleanOptionalAction,
+		default=False,
+		help="Use the flex service tier for API requests - 50%% lower costs, latency ~10 minutes. Recommended to launch such requests in parallel.",
 	)
 	args = parser.parse_args()
 	asyncio.run(main(args))

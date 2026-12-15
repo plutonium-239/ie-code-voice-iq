@@ -11,6 +11,7 @@ from google.genai.types import (
 	ContentListUnionDict,
 	ContentUnionDict,
 	GenerateContentResponse,
+	ServiceTier,
 	ThinkingConfigDict,
 	ThinkingLevel,
 )
@@ -46,6 +47,7 @@ class TokenUsage:
 	input_audio: int
 	output_text: int
 	cached: int = 0
+	used_flex: bool = False
 
 	def __add__(self, other: 'TokenUsage') -> 'TokenUsage':
 		return TokenUsage(
@@ -53,18 +55,22 @@ class TokenUsage:
 			input_audio=self.input_audio + other.input_audio,
 			output_text=self.output_text + other.output_text,
 			cached=self.cached + other.cached,
+			used_flex=self.used_flex and other.used_flex
 		)
 
 	def __repr__(self) -> str:
-		return f"Tokens Used: input_text={self.input_text}, input_audio={self.input_audio}, output_text={self.output_text} [cached={self.cached}]"
+		return f"Tokens Used: input_text={self.input_text}, input_audio={self.input_audio}, output_text={self.output_text} [cached={self.cached}; flex tier={self.used_flex}]"
 
 	def cost(self, model_name: str) -> float:
 		pricing = pricing_per_1M[model_name]
-		return (
+		cost = (
 			(self.input_text / 1_000_000) * pricing.input_text
 			+ (self.input_audio / 1_000_000) * pricing.input_audio
 			+ (self.output_text / 1_000_000) * pricing.output_text
 		)
+		if self.used_flex:
+			return cost/2
+		return cost
 
 
 class MultiModalMultiModelClient:
@@ -184,7 +190,7 @@ class GeminiClient(MultiModalMultiModelClient):
 				)
 		return contents
 
-	def usage(self, response: GenerateContentResponse) -> TokenUsage:
+	def usage(self, response: GenerateContentResponse, flex_tier: bool) -> TokenUsage:
 		t = TokenUsage(0, 0, 0)
 		assert response.usage_metadata is not None
 		if response.usage_metadata.prompt_tokens_details is not None:
@@ -208,10 +214,11 @@ class GeminiClient(MultiModalMultiModelClient):
 		else:
 			t.cached += response.usage_metadata.cached_content_token_count or 0
 
+		t.used_flex = flex_tier
 		return t
 
 	async def structured_chat_completion[T: BaseModel](
-		self, model: str, system_prompt: ContentUnionDict, inputs: Inputs, response_format: type[T], thinking_level: Optional[str] = None, service_tier: Optional[str] = None
+		self, model: str, system_prompt: ContentUnionDict, inputs: Inputs, response_format: type[T], thinking_level: Optional[str] = None, flex_tier: bool = False
 	) -> Tuple[Optional[T], TokenUsage]:
 		contents = self.format_inputs(inputs)
 		response = await self.client.models.generate_content(
@@ -221,13 +228,13 @@ class GeminiClient(MultiModalMultiModelClient):
 				"system_instruction": system_prompt,
 				"response_schema": response_format,
 				"thinking_config": ThinkingConfigDict(thinking_level=thinking_level or ThinkingLevel.MINIMAL),
-				"service_tier": service_tier
+				"service_tier": ServiceTier.FLEX if flex_tier else None,
 			},
 		)
 		if not isinstance(response.parsed, response_format):
 			logger.error(f"LLM did not generate structured output.\nOutput: '{response.parsed}'")
-			return None, self.usage(response)
-		return response.parsed, self.usage(response)
+			return None, self.usage(response, flex_tier)
+		return response.parsed, self.usage(response, flex_tier)
 
 
 @dataclass
