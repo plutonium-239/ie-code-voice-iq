@@ -104,8 +104,8 @@ def main(args):
 		study_name=study_name,
 		storage=storage,
 		directions=["maximize", "maximize"],
-		# sampler=optuna.samplers.GPSampler(), # GPSampler hangs for some reason
-		sampler=optuna.samplers.NSGAIISampler(),
+		# sampler=optuna.samplers.GPSampler(), # GPSampler hangs for some reason -> its complexity is O(n^3) in no of finished trials
+		sampler=optuna.samplers.TPESampler(),
 		pruner=optuna.pruners.NopPruner(),
 		load_if_exists=args.resume_study is not None
 	)
